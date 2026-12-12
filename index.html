@@ -392,6 +392,53 @@ async function finishC(){
   resetC();render('log');window.scrollTo(0,0)}
 
 /* ---------- log ---------- */
+/* ---------- 推移の評価（ルールはすべて記録タブに明記） ---------- */
+const ST={up:['伸び','↑','s-up'],lvup:['レベルアップ可','★','s-lv'],down:['低下','↓','s-dn'],dip:['一時的に低下','↘','s-dip'],flat:['横ばい','→','s-flat'],one:['記録1回','・','s-flat'],none:['未実施','—','s-flat']};
+function evalEx(e){
+  const lv=S.levels[e.id]||0,all=S.sessions.filter(s=>s.ex&&s.ex[e.id]&&s.ex[e.id].reps.length);
+  const tot=s=>s.ex[e.id].reps.reduce((a,b)=>a+(+b||0),0),at=all.filter(s=>(+s.ex[e.id].lv||0)===lv);
+  const last=all[0]&&all[0].ex[e.id],lo0=e.lo===e.hi?0:e.lo;
+  let remain=null,p=0;if(at.length){const r=at[0].ex[e.id].reps;remain=0;for(let i=0;i<e.sets;i++)remain+=Math.max(0,e.hi-(+r[i]||0));p=1-remain/(e.sets*(e.hi-lo0||1))}
+  let st='none';
+  if(!all.length)st='none';else if(lv<e.lv.length-1&&canUp(e,last&&{...last},lv))st='lvup';else if(drops(e.id))st='down';else if(at.length<2)st='one';
+  else{const a=tot(at[0]),b=tot(at[1]);st=a>b?'up':a<b?'dip':'flat'}
+  const spark=all.slice(0,8).reverse().map(s=>({v:tot(s),lv:+s.ex[e.id].lv||0}));
+  const rs=(last&&last.rest||[]).filter(v=>v!=null&&v>0);
+  return{lv,st,remain,p:Math.max(0,Math.min(1,p)),spark,latest:at.length?tot(at[0]):null,diff:at.length>1?tot(at[0])-tot(at[1]):null,rest:rs.length?Math.round(rs.reduce((a,b)=>a+b,0)/rs.length):null}}
+function sparkSVG(pts){if(pts.length<2)return'<svg class="spark" viewBox="0 0 100 30"></svg>';const mx=Math.max(...pts.map(q=>q.v)),mn=Math.min(...pts.map(q=>q.v)),rg=mx-mn||1;const xy=pts.map((q,i)=>[4+i*(92/(pts.length-1)),26-(q.v-mn)/rg*22]);
+  return `<svg class="spark" viewBox="0 0 100 30" aria-hidden="true"><polyline points="${xy.map(q=>q.map(n=>n.toFixed(1)).join(',')).join(' ')}"/>${xy.map((q,i)=>i&&pts[i].lv!==pts[i-1].lv?`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5"/>`:'').join('')}<circle class="end" cx="${xy[xy.length-1][0].toFixed(1)}" cy="${xy[xy.length-1][1].toFixed(1)}" r="3"/></svg>`}
+function weekKey(ds){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
+function evalHTML(){
+  const rows=['A','B'].map(k=>{const ev=DAYS[k].ex.map(e=>[e,evalEx(e)]);return{k,ev}});
+  const flat=rows.flatMap(r=>r.ev),cnt=s=>flat.filter(([,v])=>v.st===s);
+  const names=a=>a.map(([e])=>e.n).join('、');
+  const done=flat.filter(([,v])=>v.st!=='none').length;
+  let msg;
+  if(done===0)msg='まだ評価できる記録がありません。A か B を記録すると、ここに種目ごとの評価が出ます';
+  else if(cnt('down').length)msg=`低下中：${names(cnt('down'))}。次回はこの種目だけセットを1つ減らし、休憩が短くなっていないか一覧で確認してください`;
+  else if(cnt('lvup').length)msg=`レベルアップできます：${names(cnt('lvup'))}。次回、カードの「次のレベルへ」を押してください`;
+  else if(cnt('flat').length+cnt('dip').length>=3)msg='横ばいの種目が増えています。テンポを守れているか、最後のセットの余力が0になっていないかを確認してください';
+  else if(cnt('up').length)msg=`伸びています：${names(cnt('up'))}`;
+  else msg='記録が2回たまった種目から評価が出ます';
+  const tally=['up','lvup','dip','flat','down'].map(s=>`<span class="badge ${ST[s][2]}">${ST[s][1]} ${ST[s][0]} ${cnt(s).length}</span>`).join('');
+  const rowHTML=([e,v])=>`<div class="ev"><div><p class="evn">${e.n}<span class="badge ${ST[v.st][2]}">${ST[v.st][1]} ${ST[v.st][0]}</span></p>
+<div class="pbar" title="レベルアップまで"><i style="width:${(v.p*100).toFixed(0)}%"></i></div>
+<p class="evs">Lv${v.lv+1}「${e.lv[v.lv]}」${v.remain==null?'':v.remain===0?' ・ 全セット上限に到達':` ・ 上限まであと${v.remain}回`}${v.rest?` ・ 休憩${fmt(v.rest)}`:''}</p></div>
+${sparkSVG(v.spark)}<p class="evv num">${v.latest==null?'—':v.latest}<small>${v.diff==null?'':v.diff>0?`前回+${v.diff}`:v.diff<0?`前回${v.diff}`:'前回と同じ'}</small></p></div>`;
+  const wk={};for(const s of S.sessions){const k=weekKey(s.date);wk[k]=wk[k]||{n:0,r:0,c:0};wk[k].n++;if(s.day==='C')wk[k].c++;else wk[k].r+=s.tot!=null?s.tot:0}
+  const keys=[];const d=new Date(weekStart()+'T00:00:00');for(let i=0;i<8;i++){keys.unshift(ymd(d));d.setDate(d.getDate()-7)}
+  const wmx=Math.max(1,...keys.map(k=>wk[k]?wk[k].r:0));
+  const wrows=keys.slice(-6).map(k=>{const w=wk[k]||{n:0,r:0,c:0};return `<div class="br"><span class="bd num">${md(k)}〜</span><span class="bt"><span class="bf" style="width:${(w.r/wmx*100).toFixed(1)}%"></span></span><span class="bv num">${w.r}回<small> ${w.n}日${w.c?`（C${w.c}）`:''}</small></span></div>`}).join('');
+  return `<div class="sec"><h2>評価</h2><p class="evmsg">${esc(msg)}</p><div class="tally">${tally}</div></div>
+<div class="sec"><h2>週ごとの量（A・B の合計回数）</h2>${wrows}<p class="cinfo">棒は週の合計回数、右は練習した日数。量が4週続けて増えていれば順調です</p></div>
+${rows.map(r=>`<div class="sec"><h2>${r.k} ${DAYS[r.k].name}</h2><div class="evh"><span>種目・レベルアップまでの進み具合</span><span>推移</span><span>最新</span></div>${r.ev.map(rowHTML).join('')}</div>`).join('')}
+<details class="sec evrule"><summary>評価のルール</summary><ul class="rules">
+<li><b>★ レベルアップ可</b>：前回、全セットで回数の上限に届いた</li>
+<li><b>↓ 低下</b>：同じレベルで合計回数が2回続けて減った（疲れのサイン）</li>
+<li><b>↘ 一時的に低下</b>：前回より減ったが、続けてではない</li>
+<li><b>↑ 伸び</b>：同じレベルで前回より合計回数が増えた</li>
+<li><b>→ 横ばい</b>：前回と同じ</li>
+<li>オレンジの棒は、今のレベルで全セットを上限まで上げるまでの進み具合。推移の線の大きい点はレベルが変わった回です</li></ul></details>`}
 function viewLog(){
   const ws=weekStart(),n=S.sessions.filter(s=>s.date>=ws).length;
   const body=[...S.body].sort((a,b)=>a.date<b.date?1:-1);
@@ -428,10 +475,24 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 .ghl{display:grid;gap:4px;font-size:14px;color:var(--mut)}.ghl input{width:100%}
 .filebtn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--card);font-weight:700;cursor:pointer;text-align:center}
 .rules{margin:0;padding-left:1.2em}.rules li{margin-bottom:6px}
+.evmsg{font-size:18px;font-weight:700;margin:0 0 10px;line-height:1.45}
+.tally{display:flex;flex-wrap:wrap;gap:6px}
+.badge{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:2px 7px;margin-left:6px;white-space:nowrap;vertical-align:2px}
+.tally .badge{margin:0;font-size:14px;padding:4px 9px}
+.s-up{background:#1f9d55;color:#fff}.s-lv{background:var(--acc);color:#fff}.s-dn{background:#c62f2f;color:#fff}.s-dip{background:#fde7d9;color:#9a3b0a}.s-flat{background:var(--card);color:var(--mut)}
+.evh{display:grid;grid-template-columns:minmax(0,1fr) 84px 64px;gap:10px;font-size:13px;color:var(--mut);padding-bottom:4px;border-bottom:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) 84px 64px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.evn{margin:0;font-weight:700;line-height:1.35}
+.evs{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.pbar{height:8px;border-radius:4px;background:var(--card);overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--acc)}
+.spark{width:84px;height:30px;display:block}.spark polyline{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}.spark circle{fill:var(--acc)}.spark circle.end{fill:var(--ink)}
+.evv{margin:0;text-align:right;font-size:22px;font-weight:800;line-height:1.1}.evv small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+.evrule summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 </style>
 <section class="band"><div class="wrap">
 <p class="wk"><b class="num">${n}</b><span class="num">/ 4 回</span><span>今週のトレーニング</span></p>
 <div class="dots">${[0,1,2,3].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>
+${evalHTML()}
 <div class="sec"><h2>体重と腹囲（週1回）</h2>
 <form class="bf2" id="bform"><label>体重 kg<input id="bw" type="number" inputmode="decimal" step="0.1" min="0"></label><label>腹囲 cm<input id="bc" type="number" inputmode="decimal" step="0.1" min="0"></label><button class="lvup" id="bsave" type="submit">保存</button></form>
 ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></thead><tbody>${brow}</tbody></table>`:'<p class="cinfo" style="margin-top:10px">記録すると前回との差が表示されます</p>'}
@@ -636,7 +697,7 @@ function summary(){
   L.push(`トレーニング記録（${ymd()} 時点・全${S.sessions.length}回）`);
   L.push('メニュー：A 下半身 / B 上半身 / C サーキット（40秒全力・20秒休み×5種目×5周）。器具は3kgダンベル2個。目標は筋肥大・体力・見た目を同じ比重で');
   L.push('','■ 現在のレベルと直近の合計回数（古い→新しい、各回のレベル）');
-  for(const k of['A','B']){L.push(`[${k} ${DAYS[k].name}]`);for(const e of DAYS[k].ex){const lv=S.levels[e.id]||0;const h=S.sessions.filter(s=>s.ex&&s.ex[e.id]).slice(0,6).reverse();L.push(`- ${e.n}（${e.side?'左右':''}${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}回×${e.sets}）現在Lv${lv+1}「${e.lv[lv]}」：${h.length?h.map(s=>`${sum(s.ex[e.id].reps)}(Lv${(+s.ex[e.id].lv||0)+1})`).join('→'):'記録なし'}${drops(e.id)?' ※2回連続で低下':''}`)}}
+  for(const k of['A','B']){L.push(`[${k} ${DAYS[k].name}]`);for(const e of DAYS[k].ex){const lv=S.levels[e.id]||0;const h=S.sessions.filter(s=>s.ex&&s.ex[e.id]).slice(0,6).reverse();L.push(`- ${e.n}（${e.side?'左右':''}${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}回×${e.sets}）現在Lv${lv+1}「${e.lv[lv]}」：${h.length?h.map(s=>`${sum(s.ex[e.id].reps)}(Lv${(+s.ex[e.id].lv||0)+1})`).join('→'):'記録なし'}${drops(e.id)?' ※2回連続で低下':''} 評価：${ST[evalEx(e).st][0]}`)}}
   L.push('','■ セッション一覧（新しい順・最大20回）','回数はセットごと。休憩は、前のセットが終わってからそのセットを始めるまでの秒数（その日の最初のセットは -）');
   for(const s of S.sessions.slice(0,20)){
     if(s.day==='C'){L.push(`${s.date} C サーキット ${s.rounds}周${s.bp?` バーピー1周目${s.bp[0]}回${s.bp[1]?`・5周目${s.bp[1]}回`:''}`:''}`);continue}
