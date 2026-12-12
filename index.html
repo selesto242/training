@@ -194,7 +194,7 @@ B:{name:'上半身',ex:[
 {id:'curl',n:'アームカール',sets:3,lo:12,hi:15,ss:1,w:'両手に{kg}kg',cue:'終わったら休まずディップスへ',lv:['通常','3秒かけて下ろす','上で2秒止める','2個を片手で持つ（{2kg}kg・片腕ずつ）','2個持ち＋3秒かけて下ろす']},
 {id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす','足を別の椅子に乗せて','足を椅子＋3秒かけて下ろす']}]}};
 /* ダンベルの重さ（買い足したらここを変えるだけ）とレベルの共有 */
-const VER='2026-12-13d';
+const VER='2026-12-13e';
 const KG=()=>+ls.get('tr-kg',3)||3;
 const wt=s=>String(s||'').replace(/\{2kg\}/g,String(KG()*2)).replace(/\{kg\}/g,String(KG()));
 const LK=e=>e.lvOf||e.id,lvl=e=>S.levels[LK(e)]||0,lvName=(e,l)=>wt(e.lv[l==null?lvl(e):l]);
@@ -326,8 +326,10 @@ function canUp(e,last,lv){return !!last&&lv<e.lv.length-1&&(last.lv||0)===lv&&la
 const draftUsed=d=>Object.values(d.ex||{}).some(x=>(x.done||[]).some(Boolean)||(x.skip||[]).some(Boolean));
 const draftAge=d=>Date.now()-(d.lastEnd||d.ts||new Date((d.date||ymd())+'T12:00:00').getTime());
 function getDraft(k){let d=drafts[k];if(d&&!draftUsed(d)&&draftAge(d)>8*36e5)d=null;
-  if(d){for(const e of DAYS[k].ex){let x=d.ex[e.id];if(!x)x=d.ex[e.id]={reps:[],done:[],rir:null};for(let i=x.reps.length;i<e.sets;i++){x.reps.push(e.lo);x.done.push(false)}}return d}
-  const ex={};for(const e of DAYS[k].ex){ex[e.id]={reps:Array.from({length:e.sets},(_,i)=>goalFor(e,i,k,true)),done:Array(e.sets).fill(false),rir:null}}drafts[k]={date:ymd(),ts:Date.now(),ex};ls.set('tr-drafts',drafts);return drafts[k]}
+  if(d){for(const e of DAYS[k].ex){let x=d.ex[e.id];if(!x)x=d.ex[e.id]={reps:[],done:[],rir:null,g:[]};for(let i=x.reps.length;i<e.sets;i++){x.reps.push(e.lo);x.done.push(false)}
+    /* まだ触っていないセットは、最新の記録から目標を計算し直す（別の端末から記録が届いた・履歴を直した場合） */
+    if(x.g)for(let i=0;i<e.sets;i++){if(x.done[i]||(x.skip&&x.skip[i])||x.reps[i]!==x.g[i])continue;const n=goalFor(e,i,k,true);x.reps[i]=n;x.g[i]=n}}return d}
+  const ex={};for(const e of DAYS[k].ex){const gs=Array.from({length:e.sets},(_,i)=>goalFor(e,i,k,true));ex[e.id]={g:gs.slice(),reps:gs,done:Array(e.sets).fill(false),rir:null}}drafts[k]={date:ymd(),ts:Date.now(),ex};ls.set('tr-drafts',drafts);return drafts[k]}
 const saveDraft=()=>ls.set('tr-drafts',drafts);
 /* セットの完了・取り消し・飛ばし。休憩＝前のセットが終わってから、このセットを始めるまで */
 function setSec(e,n){const p=tempo(e);return p?p.reduce((a,q)=>a+q[1],0)*(+n||0)*(e.side?2:1):0}
