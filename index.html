@@ -114,14 +114,14 @@ h1,h2,h3{margin:0;line-height:1.15}
 #gname{font-size:clamp(28px,8vw,40px);line-height:1.1}
 #gmeta{font-weight:700;margin:8px 0 2px}
 .pacer{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:center;margin:16px 0}
-#gfig{width:100%;height:auto;background:var(--card);border-radius:18px;display:block}
-#gfig line{stroke:var(--ink);stroke-width:7;stroke-linecap:round}
-#gfig line.bk{stroke:var(--mut)}
-#gfig .hd{fill:var(--ink)}
-#gfig .db{fill:var(--acc)}
-#gfig .pr{fill:var(--line)}
-#gfig line.prl{stroke:var(--line);stroke-width:4}
-#gfig line.fl{stroke:var(--line);stroke-width:3}
+.fig{width:100%;height:auto;background:var(--card);border-radius:18px;display:block}
+.fig line{stroke:var(--ink);stroke-width:7;stroke-linecap:round}
+.fig line.bk{stroke:var(--mut)}
+.fig .hd{fill:var(--ink)}
+.fig .db{fill:var(--acc)}
+.fig .pr{fill:var(--line)}
+.fig line.prl{stroke:var(--line);stroke-width:4}
+.fig line.fl{stroke:var(--line);stroke-width:3}
 .gcount[hidden],#gpace[hidden]{display:none}
 .gph{margin:0;font-size:24px;font-weight:700}
 .gcount{margin:0;font-size:80px;font-weight:800;line-height:1}
@@ -140,7 +140,7 @@ h1,h2,h3{margin:0;line-height:1.15}
 <h2 id="gname"></h2>
 <p id="gmeta"></p>
 <p id="gcue" class="cue"></p>
-<div class="pacer" id="gpacer"><svg id="gfig" viewBox="0 -25 200 180" role="img" aria-label="動きのお手本"></svg><div><p class="gph" id="gph">お手本</p><p class="gcount num" id="gcount">0</p><p class="gtgt" id="gtgt"></p><button class="ghost" id="gpace">テンポを開始</button></div></div>
+<div class="pacer" id="gpacer"><svg id="gfig" class="fig" viewBox="0 -25 200 180" role="img" aria-label="動きのお手本"></svg><div><p class="gph" id="gph">お手本</p><p class="gcount num" id="gcount">0</p><p class="gtgt" id="gtgt"></p><button class="ghost" id="gpace">テンポを開始</button></div></div>
 <div id="gset">
 <div class="grep"><button class="step" id="gminus" aria-label="1回減らす">−</button><input id="greps" class="num" type="number" inputmode="numeric" min="0" aria-label="このセットの回数"><button class="step" id="gplus" aria-label="1回増やす">＋</button></div>
 <button class="big" id="gdone">セット完了</button>
@@ -285,6 +285,7 @@ function viewC(){
 .cgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
 @media(max-width:640px){.cgrid{grid-template-columns:minmax(0,1fr)}}
 .ring{position:relative;max-width:340px;width:100%;margin:0 auto}
+.cfw{max-width:340px;margin:14px auto 0}.cfw .cinfo{text-align:center;margin:6px 0 0}
 .ring svg{display:block;width:100%;height:auto;transform:rotate(-90deg)}
 .trk{fill:none;stroke:var(--card);stroke-width:16}
 .arc{fill:none;stroke:var(--acc);stroke-width:16;stroke-linecap:round}
@@ -307,8 +308,9 @@ function viewC(){
 .bp label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.bp input{width:100%}
 </style>
 <section class="band"><div class="wrap cgrid">
-<div class="ring" id="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="trk" cx="110" cy="110" r="96"/><circle class="arc" id="arc" cx="110" cy="110" r="96" stroke-dasharray="603.2" stroke-dashoffset="0"/></svg>
+<div><div class="ring" id="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="trk" cx="110" cy="110" r="96"/><circle class="arc" id="arc" cx="110" cy="110" r="96" stroke-dasharray="603.2" stroke-dashoffset="0"/></svg>
 <div class="ringin"><p id="ph">準備</p><p id="cn" class="num"></p><p id="cx"></p></div></div>
+<div class="cfw"><svg id="cfig" class="fig" viewBox="0 -25 200 180" role="img" aria-label="動きのお手本"></svg><p id="cfcap" class="cinfo"></p></div></div>
 <div>
 <p class="cinfo">40秒全力 → 20秒休み × 5種目、1周ごとに60秒休み。全部で約<span class="num">${Math.round(total/60)}</span>分</p>
 <p id="rd" class="num"></p>
@@ -321,7 +323,7 @@ function viewC(){
 <p class="msg" id="msg"></p>
 </div></div></section>`;
   $('#voice').addEventListener('change',ev=>ls.set('tr-voice',ev.target.checked));
-  paintC()}
+  paintC();cancelAnimationFrame(craf);craf=requestAnimationFrame(cframe)}
 function paintC(){
   const cn=$('#cn');if(!cn)return;
   const st=STEPS[Math.min(cs.i,STEPS.length-1)];
@@ -449,16 +451,44 @@ dips:{a:'66,65 64,78 70,122 106,110 108,150 104,112 105,150 44,86 58,95 47,88 60
 for(const f of Object.values(FIG)){f.a=pp(f.a);f.b=pp(f.b)}
 const J={h:0,n:1,p:2,k1:3,a1:4,k2:5,a2:6,e1:7,w1:8,e2:9,w2:10};
 const SEG=[['n','p',0],['p','k2',1],['k2','a2',1],['n','e2',1],['e2','w2',1],['p','k1',0],['k1','a1',0],['n','e1',0],['e1','w1',0]];
-const svg=$('#gfig');let figId=null;
-function buildFig(id){const f=FIG[id];figId=id;svg.innerHTML=`<line class="fl" x1="0" y1="150" x2="200" y2="150"/>${f.pr||''}${SEG.map((s,i)=>`<line id="gl${i}" class="${s[2]&&!f.front?'bk':''}"/>`).join('')}${f.toe?'<line id="gl9"/>':''}<circle id="ghd" class="hd" r="10"/>${(f.db||[]).map(d=>`<rect id="gd${d}" class="db" width="16" height="7" rx="2"/>`).join('')}`}
-function drawFig(id,pos){
-  if(!FIG[id])return;if(figId!==id)buildFig(id);const f=FIG[id];
-  const P=f.a.map((q,j)=>[q[0]+(f.b[j][0]-q[0])*pos,q[1]+(f.b[j][1]-q[1])*pos]);
-  const set=(el,x1,y1,x2,y2)=>{el.setAttribute('x1',x1.toFixed(1));el.setAttribute('y1',y1.toFixed(1));el.setAttribute('x2',x2.toFixed(1));el.setAttribute('y2',y2.toFixed(1))};
-  SEG.forEach((s,i)=>{let A=P[J[s[0]]];const B=P[J[s[1]]];if(f.front&&s[0]==='n')A=[A[0]+(s[1]==='e1'?-10:10),A[1]+2];set($('#gl'+i),A[0],A[1],B[0],B[1])});
-  if(f.toe){const A=P[J.a1];set($('#gl9'),A[0],A[1],f.toe[0],f.toe[1])}
-  const h=$('#ghd');h.setAttribute('cx',P[0][0].toFixed(1));h.setAttribute('cy',P[0][1].toFixed(1));
-  for(const d of f.db||[]){const w=P[J['w'+d]],r=$('#gd'+d);r.setAttribute('x',(w[0]-8).toFixed(1));r.setAttribute('y',(w[1]-3.5).toFixed(1))}}
+const NS='http://www.w3.org/2000/svg';
+const lerpP=(A,B,t)=>A.map((q,j)=>[q[0]+(B[j][0]-q[0])*t,q[1]+(B[j][1]-q[1])*t]);
+function ensureFig(el,key,f){
+  if(el.dataset.k===key)return el._f;el.dataset.k=key;
+  el.innerHTML=`<line class="fl" x1="0" y1="150" x2="200" y2="150"/>${f.pr||''}`;
+  const mk=(tag,cls)=>{const n=document.createElementNS(NS,tag);if(cls)n.setAttribute('class',cls);el.appendChild(n);return n};
+  const o={l:SEG.map(s=>mk('line',s[2]&&!f.front?'bk':'')),toe:f.toe?mk('line'):null,hd:mk('circle','hd'),d:{}};
+  o.hd.setAttribute('r','10');for(const d of f.db||[]){const r=mk('rect','db');r.setAttribute('width','16');r.setAttribute('height','7');r.setAttribute('rx','2');o.d[d]=r}
+  return el._f=o}
+function drawPose(el,key,f,P){
+  const o=ensureFig(el,key,f);
+  const set=(n,x1,y1,x2,y2)=>{n.setAttribute('x1',x1.toFixed(1));n.setAttribute('y1',y1.toFixed(1));n.setAttribute('x2',x2.toFixed(1));n.setAttribute('y2',y2.toFixed(1))};
+  SEG.forEach((s,i)=>{let A=P[J[s[0]]];const B=P[J[s[1]]];if(f.front&&s[0]==='n')A=[A[0]+(s[1]==='e1'?-10:10),A[1]+2];set(o.l[i],A[0],A[1],B[0],B[1])});
+  if(o.toe){const A=P[J.a1];set(o.toe,A[0],A[1],f.toe[0],f.toe[1])}
+  o.hd.setAttribute('cx',P[0][0].toFixed(1));o.hd.setAttribute('cy',P[0][1].toFixed(1));
+  for(const d in o.d){const w=P[J['w'+d]];o.d[d].setAttribute('x',(w[0]-8).toFixed(1));o.d[d].setAttribute('y',(w[1]-3.5).toFixed(1))}}
+function drawFig(id,pos){const f=FIG[id];if(f)drawPose($('#gfig'),id,f,lerpP(f.a,f.b,pos))}
+
+/* ---- サーキット用：複数のポーズを順につなぐ。[ポーズ, そのポーズまでの秒数] ---- */
+const PL='151,103 138,105 89,127 64,138 40,148 64,138 40,148 139,128 140,150 136,128 137,150';
+const RN='151,103 138,105 89,127 64,138 40,148 64,138 40,148 139,128 140,146 136,128 137,146';
+const L1='99,52 98,65 96,110 128,112 128,150 84,142 55,150 88,86 80,104 108,86 116,104',L2='99,52 98,65 96,110 84,142 55,150 128,112 128,150 108,86 116,104 88,86 80,104',AIR='100,10 100,23 100,68 106,103 102,138 94,103 98,138 100,46 100,68 98,46 98,68';
+const SQH='118,88 110,98 82,116 112,112 98,150 108,114 95,150 120,124 124,150 117,124 121,150';
+const FIGC=[
+{db:[1,2],seq:[['101,20 100,33 98,78 103,114 100,150 99,114 96,150 112,48 104,34 109,50 101,36',.5],['99,62 95,75 80,118 118,112 100,150 114,114 97,150 108,85 100,72 105,87 97,74',.9],['100,20 100,33 99,78 102,114 100,150 98,114 96,150 104,10 104,-12 101,10 101,-12',.7]]},
+{seq:[['100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 101,78 98,56 98,78',.4],[SQH,.5],[PL,.35],[SQH,.35],['100,-4 100,9 100,54 101,90 100,126 97,90 95,126 106,-10 110,-24 103,-10 107,-24',.4]]},
+{seq:[[L1,.35],[L1,.25],[AIR,.35],[L2,.35],[L2,.25],[AIR,.35]]},
+{db:[1,2],seq:[[RN,.6],['151,103 138,105 89,127 64,138 40,148 64,138 40,148 124,88 128,108 136,128 137,146',.6],[RN,.6],['151,103 138,105 89,127 64,138 40,148 64,138 40,148 139,128 140,146 121,88 125,108',.6]]},
+{seq:[['151,103 138,105 89,127 118,118 104,145 64,138 40,148 139,128 140,150 136,128 137,150',.3],['151,103 138,105 89,127 64,138 40,148 118,118 104,145 139,128 140,150 136,128 137,150',.3]]}];
+for(const f of FIGC)f.seq=f.seq.map(([s,d])=>[pp(s),d]);
+let craf=0,cdemo={k:0,t0:0,key:-1};
+function cframe(now){
+  const el=$('#cfig');if(cur!=='C'||!el){craf=0;return}craf=requestAnimationFrame(cframe);
+  const st=STEPS[Math.min(cs.i,STEPS.length-1)],idx=!cs.started||cs.done?0:st.i,f=FIGC[idx];
+  if(cdemo.key!==idx)cdemo={k:0,t0:now,key:idx};
+  const fr=f.seq,nx=(cdemo.k+1)%fr.length,t=Math.min(1,(now-cdemo.t0)/(fr[nx][1]*1000));
+  drawPose(el,'c'+idx,f,lerpP(fr[cdemo.k][0],fr[nx][0],t));if(t>=1){cdemo.k=nx;cdemo.t0=now}
+  const cap=$('#cfcap');if(cap)cap.textContent=`お手本：${CI.ex[idx]}`}
 /* アニメーション：テンポ中は合図と同期、それ以外は同じテンポで無音のお手本を繰り返す */
 let anim={from:1,to:1,t0:0,d:1},demo={ph:0,t0:0},raf=0;
 const startPos=e=>PULL.has(e.id)?0:1;
