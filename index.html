@@ -199,7 +199,28 @@ const dayLabel=k=>k==='C'?'C サーキット':(DAYS[k]?k+' '+DAYS[k].name:'');
 
 /* ---------- storage ---------- */
 const P=()=>`data/users/${uid}`;
-function cache(){ls.set('tr-sessions',S.sessions.slice(0,300));ls.set('tr-levels',S.levels);ls.set('tr-body',S.body)}
+function cache(){ls.set('tr-sessions',S.sessions.slice(0,300));ls.set('tr-levels',S.levels);ls.set('tr-body',S.body);queueSync()}
+
+/* ---------- GitHub の非公開リポジトリへ自動送信（トークンはこの端末の中だけ） ---------- */
+const GH={get repo(){return ls.get('tr-gh-repo','selesto242/training-log')},get tok(){return ls.get('tr-gh-tok','')}};
+function ghErr(st){return st===401?'トークンが無効か、期限切れです':st===403?'トークンに書き込みの権限がありません（Contents を Read and write に）':st===404?'リポジトリが見つかりません。名前と、トークンの対象リポジトリを確認してください':st===409?'同時に書き込みが起きました。次の記録で再送します':'送信に失敗しました（'+st+'）'}
+async function ghPut(path,text,msg){
+  const url=`https://api.github.com/repos/${GH.repo}/contents/${path}`,h={Authorization:'Bearer '+GH.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  let sha;const g=await fetch(url+'?t='+Date.now(),{headers:h,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g.status;
+  const by=new TextEncoder().encode(text);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode.apply(null,by.subarray(i,i+8192));
+  const r=await fetch(url,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(sha?{message:msg,content:btoa(s),sha}:{message:msg,content:btoa(s)})});if(!r.ok)throw r.status}
+let syncT=null,syncing=false;
+function queueSync(){if(!GH.tok)return;ls.set('tr-gh-pend',true);clearTimeout(syncT);syncT=setTimeout(sync,1500)}
+async function sync(){
+  if(!GH.tok||syncing)return false;syncing=true;
+  try{await ghPut('data.json',JSON.stringify({updated:new Date().toISOString(),sessions:S.sessions,levels:S.levels,body:S.body},null,1),`記録を更新 ${ymd()}`);
+    await ghPut('summary.md',summary(),`要約を更新 ${ymd()}`);ls.set('tr-gh-pend',false);ls.set('tr-gh-last',Date.now());ls.set('tr-gh-err','');return true}
+  catch(e){ls.set('tr-gh-err',typeof e==='number'?ghErr(e):'通信できませんでした。電波のある場所で開くと再送します');return false}
+  finally{syncing=false;if(cur==='log'&&$('#ghst'))paintSync()}}
+function paintSync(){
+  const el=$('#ghst');if(!el)return;const err=ls.get('tr-gh-err',''),last=ls.get('tr-gh-last',0);
+  el.className=err?'warn':'cinfo';
+  el.textContent=!GH.tok?'未設定です':err?err:last?`接続中 ・ 最後の送信 ${new Date(last).getMonth()+1}/${new Date(last).getDate()} ${pad(new Date(last).getHours())}:${pad(new Date(last).getMinutes())}${ls.get('tr-gh-pend',false)?'（未送信の変更あり）':''}`:'接続中 ・ まだ送信していません'}
 async function put(path,obj){if(!db)return false;try{await db.doc(path).set(obj);return true}catch(e){return false}}
 async function saveSession(s){if(db){const ok=await put(`${P()}/${s.id}`,s);if(!ok)s.pending=1}else s.pending=1;S.sessions.unshift(s);cache()}
 async function delSession(id){S.sessions=S.sessions.filter(s=>s.id!==id);cache();if(db){try{await db.doc(`${P()}/${id}`).delete()}catch(e){}}}
@@ -393,6 +414,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 .del{min-height:36px;font-size:14px;color:var(--mut)}.del.arm{background:var(--acc);color:#fff}
 .mode{color:var(--mut);font-size:14px;margin-top:20px}
 .bkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ghl{display:grid;gap:4px;font-size:14px;color:var(--mut)}.ghl input{width:100%}
 .filebtn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--card);font-weight:700;cursor:pointer;text-align:center}
 .rules{margin:0;padding-left:1.2em}.rules li{margin-bottom:6px}
 </style>
@@ -407,12 +429,16 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 <div class="sec"><h2>体力の推移（C のバーピー1周目）</h2>${bpRows}</div>
 <div class="sec"><h2>これまでのトレーニング</h2><ul class="hist">${list}</ul></div>
 <div class="sec"><h2>Claude に渡す</h2><p class="cinfo">記録を読みやすい文章にまとめてコピーします。チャットに貼り付けると、伸び・停滞・疲れの分析やメニューの組み直しに使えます</p><button class="lvup" id="ai" style="width:100%">記録をまとめてコピー</button><p class="msg" id="aimsg"></p><textarea id="aitx" readonly hidden style="width:100%;height:180px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px"></textarea></div>
+<div class="sec"><h2>自動送信（非公開リポジトリ）</h2><p class="cinfo">記録・削除・体重の保存のたびに、あなた専用の非公開リポジトリへ自動で送ります。トークンはこのスマホの中だけに保存されます</p>
+<div class="bkrow" style="margin-bottom:8px"><label class="ghl">リポジトリ<input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(GH.repo)}"></label><label class="ghl">トークン<input id="ght" type="password" autocomplete="off" placeholder="${GH.tok?'設定済み（変えるときだけ入力）':'github_pat_…'}"></label></div>
+<div class="bkrow"><button class="lvup" id="ghs">保存して送信テスト</button><button class="ghost" id="ghx">接続を解除</button></div><p id="ghst" class="cinfo" style="margin-top:8px"></p></div>
 <div class="sec"><h2>バックアップ</h2><p class="${bkWarn?'warn':'cinfo'}">記録はこのスマホの中だけにあります。${lb?`最後の保存は${bkDays}日前です。`:'まだ一度も保存していません。'}月に1回は保存しておくと安心です</p>
 <div class="bkrow"><button class="lvup" id="bk">バックアップを保存</button><label class="filebtn" for="rs">ファイルから復元</label><input type="file" id="rs" accept=".json,application/json" hidden></div></div>
 <div class="sec"><h2>レベルアップのルール</h2><ol class="rules"><li>全セットで回数の上限に届いたら、そのカードに「次のレベルへ」が出ます</li><li>レベルを上げた日は回数が落ちて当然です。下限まで戻してやり直します</li><li>余力が毎回0になる種目は量が多すぎます。セットを1つ減らします</li></ol></div>
 <p class="mode">${mode}</p>
 </div></section>`;
   $('#tsel').addEventListener('change',ev=>{trendId=ev.target.value;viewLog()});
+  paintSync();
   $('#rs').addEventListener('change',async ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const ids=new Set(S.sessions.map(s=>s.id));let n=0;for(const s of d.sessions||[]){if(s&&s.id&&!ids.has(String(s.id))){S.sessions.push(s);n++}}S.sessions.sort((a,b)=>b.ts-a.ts);for(const[k,v]of Object.entries(d.levels||{}))if(byId[k])S.levels[k]=Math.max(S.levels[k]||0,+v||0);const bd=new Set(S.body.map(b=>b.date));for(const b of d.body||[])if(b&&b.date&&!bd.has(b.date))S.body.push(b);cache();setHeader();viewLog();$('#msg').textContent=`${n}件の記録を復元しました`}catch(e){$('#msg').textContent='このファイルは読み込めませんでした'}});
   $('#bform').addEventListener('submit',async ev=>{ev.preventDefault();const w=parseFloat($('#bw').value),c=parseFloat($('#bc').value);if(!(w>0)&&!(c>0)){$('#msg').textContent='体重か腹囲を入力してください';return}const b={date:ymd(),ts:Date.now()};if(w>0)b.w=w;if(c>0)b.c=c;await saveBodyRow(b);viewLog()});
 }
@@ -612,6 +638,8 @@ view.addEventListener('click',async ev=>{
     else if(t.dataset.rir!=null){x.rir=x.rir===t.dataset.rir?null:t.dataset.rir;c.querySelectorAll('[data-rir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rir===x.rir)));saveDraft()}
     else if(t.classList.contains('lvup')){S.levels[e.id]=(S.levels[e.id]||0)+1;x.reps=x.reps.map(()=>e.lo);saveDraft();await saveLevels();viewDay(k)}
   }else if(cur==='C'){if(t.id==='cgo')toggleC();else if(t.id==='crs')resetC();else if(t.id==='cdone')finishC()}
+  else if(cur==='log'&&t.id==='ghs'){const r=$('#ghr').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),k=$('#ght').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(r)){$('#ghst').className='warn';$('#ghst').textContent='リポジトリは「ユーザー名/リポジトリ名」の形で入れてください';return}ls.set('tr-gh-repo',r);if(k)ls.set('tr-gh-tok',k);$('#ght').value='';if(!GH.tok){paintSync();return}$('#ghst').className='cinfo';$('#ghst').textContent='送信中…';await sync();$('#ght').placeholder='設定済み（変えるときだけ入力）'}
+  else if(cur==='log'&&t.id==='ghx'){try{localStorage.removeItem('tr-gh-tok')}catch(e){}ls.set('tr-gh-err','');viewLog()}
   else if(cur==='log'&&t.id==='ai'){const txt=summary();const ta=$('#aitx');ta.value=txt;try{await navigator.clipboard.writeText(txt);$('#aimsg').textContent='コピーしました。Claude のチャットに貼り付けてください';ta.hidden=true}catch(e){ta.hidden=false;ta.focus();ta.select();$('#aimsg').textContent='自動でコピーできませんでした。下の文章を長押しして全選択→コピーしてください'}}
   else if(cur==='log'&&t.id==='bk'){try{const blob=new Blob([JSON.stringify({v:1,sessions:S.sessions,levels:S.levels,body:S.body})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`training-backup-${ymd()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);ls.set('tr-bk',ymd());viewLog();$('#msg').textContent='バックアップを保存しました（ファイルアプリのダウンロードに入ります）'}catch(e){$('#msg').textContent='保存できませんでした'}}
   else if(cur==='log'&&t.classList.contains('del')){if(!t.classList.contains('arm')){t.classList.add('arm');t.textContent='本当に削除';setTimeout(()=>{if(t.isConnected){t.classList.remove('arm');t.textContent='削除'}},4000)}else{await delSession(t.dataset.id);viewLog()}}
@@ -623,6 +651,7 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{ren
 
 function render(v){cur=v;setHeader();document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));if(v==='A'||v==='B')viewDay(v);else if(v==='C'){hideRest();viewC()}else viewLog()}
 
+if(ls.get('tr-gh-pend',false))setTimeout(sync,2000);
 const l0=S.sessions[0];
 render(l0&&l0.date===ymd()?'log':nextDay());
 connect();
