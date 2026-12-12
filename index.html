@@ -77,6 +77,7 @@ h1,h2,h3{margin:0;line-height:1.15}
 .rir{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:15px;color:var(--mut)}
 .rir button{min-width:48px;font-weight:600}
 .rir button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.warn{margin:0 0 10px;color:var(--acc);font-weight:700;font-size:15px}
 .up{margin-top:12px;background:var(--acc2);border-radius:12px;padding:10px 12px}
 .up p{margin:0 0 8px;font-weight:700}
 .lvup{background:var(--acc);color:#fff;font-weight:700}
@@ -138,7 +139,11 @@ let S={sessions:ls.get('tr-sessions',[]),levels:ls.get('tr-levels',{}),body:ls.g
 let drafts=ls.get('tr-drafts',{});
 let db=null,uid=null,tts=null,cur=null,trendId='bss';
 
-function planFor(d){const w=d.getDay();if(w===1)return'A';if(w===2)return'B';if(w===4)return'C';if(w===6){const m=new Date(d.getFullYear(),d.getMonth(),d.getDate()-5);const wk=Math.round((Date.UTC(m.getFullYear(),m.getMonth(),m.getDate())-Date.UTC(2026,0,5))/6048e5);return wk%2?'B':'A'}return null}
+/* 次のメニュー：直近8回の中で目標比率（A 3 : B 3 : C 2）に一番足りていないもの。前回と同じメニューは選ばない */
+function nextDay(){const done=S.sessions.slice(0,8),last=done[0]&&done[0].day,tgt={A:.375,B:.375,C:.25};let best='A',bv=-1e9;for(const k of['A','B','C']){if(k===last)continue;const v=tgt[k]*done.length-done.filter(s=>s.day===k).length;if(v>bv+1e-9){bv=v;best=k}}return best}
+function setHeader(){const d=new Date(),nx=nextDay(),l=S.sessions[0];const base=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;$('#today').textContent=l&&l.date===ymd()?`${base} — 今日は記録済み ・ 次回は ${dayLabel(nx)}`:`${base} — 次は ${dayLabel(nx)}${l?` ・ 前回 ${md(l.date)} ${l.day}`:''}`}
+/* 同じレベルで合計回数が2回続けて落ちたら疲労のサイン */
+function drops(id){const lv=S.levels[id]||0,t=[];for(const s of S.sessions){const x=s.ex&&s.ex[id];if(x&&(x.lv||0)===lv){t.push(x.reps.reduce((a,b)=>a+(+b||0),0));if(t.length===3)break}}return t.length===3&&t[0]<t[1]&&t[1]<t[2]}
 function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
 const dayLabel=k=>k==='C'?'C サーキット':(DAYS[k]?k+' '+DAYS[k].name:'');
 
@@ -195,13 +200,15 @@ function card(e,x){
   return `<article class="ex${e.star?' star':''}" data-id="${e.id}">
 <div class="exh"><h3>${e.n}</h3><span class="lv">Lv${lv+1}・${e.lv[lv]}</span></div>
 <p class="tg">${target(e)}</p><p class="cue">${e.cue}</p><p class="prev">${prev}</p>
+${drops(e.id)?`<p class="warn">回数が2回続けて落ちています。今日は${e.sets-1}セットで止めて回復を優先</p>`:''}
 ${sets}
 <div class="rir">最後のセットの余力 ${rir}</div>
 ${up?`<div class="up"><p>前回、全セットで${e.hi}回に届きました</p><button class="lvup">次のレベルへ：${e.lv[lv+1]}</button></div>`:''}
 </article>`}
 function viewDay(k){
   const D=DAYS[k],dr=getDraft(k);
-  const ramp=S.sessions.length<4?`<p class="note">最初の1週間は余力2〜3回で止める（記録 ${S.sessions.length} / 4 回目まで）</p>`:'';
+  const tired=D.ex.filter(e=>drops(e.id)).length;
+  const ramp=(S.sessions.length<4?`<p class="note">最初の1週間は余力2〜3回で止める（記録 ${S.sessions.length} / 4 回目まで）</p>`:'')+(tired>=3?`<p class="note">${tired}種目で回数が落ち続けています。疲れがたまっているサインなので、今回は全種目のセット数を半分にしてください（ディロード）</p>`:'');
   view.innerHTML=`<section class="band"><div class="wrap">${ramp}<p class="rule">${k} ${D.name} ・ 各セット、あと0〜1回で止める。完了を押すと休憩タイマーが始まります</p>${D.ex.map(e=>card(e,dr.ex[e.id])).join('')}<button class="big" id="done">完了して記録する</button><p class="msg" id="msg"></p></div></section>`}
 function nextLabel(k,e,i){if(i<e.sets-1)return `次：${e.n} ${i+2}セット目`;const list=DAYS[k].ex,j=list.indexOf(e);return list[j+1]?`次：${list[j+1].n}`:'最後の種目でした'}
 async function finish(k){
@@ -247,6 +254,8 @@ function viewC(){
 .sw{display:flex;gap:10px;align-items:center;margin:14px 0;min-height:44px}
 .sw input{width:22px;height:22px;min-height:0}
 .cinfo{color:var(--mut);font-size:15px;margin:0 0 12px}
+.bp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:6px}
+.bp label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.bp input{width:100%}
 </style>
 <section class="band"><div class="wrap cgrid">
 <div class="ring" id="ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle class="trk" cx="110" cy="110" r="96"/><circle class="arc" id="arc" cx="110" cy="110" r="96" stroke-dasharray="603.2" stroke-dashoffset="0"/></svg>
@@ -257,6 +266,8 @@ function viewC(){
 <ol class="clist" id="clist">${CI.ex.map((n,i)=>`<li data-i="${i}">${n}</li>`).join('')}</ol>
 <div class="ctl"><button class="big" id="cgo">スタート</button><button class="ghost" id="crs">リセット</button></div>
 <label class="sw"><input type="checkbox" id="voice"${voiceOn()?' checked':''}> 休憩中に次の種目を読み上げる</label>
+<div class="bp"><label>1周目のバーピー回数<input id="bp1" type="number" inputmode="numeric" min="0"></label><label>5周目のバーピー回数<input id="bp5" type="number" inputmode="numeric" min="0"></label></div>
+<p class="cinfo">1周目は体力の上限、5周目との比は持久力の目安になります</p>
 <button class="ghost" id="cdone" style="width:100%">完了して記録する</button>
 <p class="msg" id="msg"></p>
 </div></div></section>`;
@@ -291,7 +302,9 @@ function resetC(){clearInterval(cT);freeWL();Object.assign(cs,{i:0,run:false,end
 async function finishC(){
   const st=STEPS[cs.i];const rounds=cs.done?CI.rounds:(st.t==='round'?st.r:st.r-1);
   if(rounds<1){$('#msg').textContent='まだ1周も終わっていません';return}
-  await saveSession({id:String(Date.now()),date:ymd(),day:'C',ts:Date.now(),rounds,ex:{}});
+  const b1=parseInt($('#bp1').value,10),b5=parseInt($('#bp5').value,10);
+  const s={id:String(Date.now()),date:ymd(),day:'C',ts:Date.now(),rounds,ex:{}};if(b1>0)s.bp=[b1,b5>0?b5:null];
+  await saveSession(s);
   resetC();render('log');window.scrollTo(0,0)}
 
 /* ---------- log ---------- */
@@ -304,7 +317,10 @@ function viewLog(){
   const vals=hist.map(s=>s.ex[trendId].reps.reduce((a,b)=>a+(+b||0),0));const mx=Math.max(1,...vals);
   const bars=hist.length?hist.map((s,i)=>`<div class="br"><span class="bd num">${esc(md(s.date))}</span><span class="bt"><span class="bf" style="width:${(vals[i]/mx*100).toFixed(1)}%"></span></span><span class="bv num">${vals[i]}<small> Lv${(+s.ex[trendId].lv||0)+1}</small></span></div>`).join(''):'<p class="cinfo">この種目の記録はまだありません</p>';
   const opts=['A','B'].map(k=>`<optgroup label="${k} ${DAYS[k].name}">${DAYS[k].ex.map(e=>`<option value="${e.id}"${e.id===trendId?' selected':''}>${e.n}</option>`).join('')}</optgroup>`).join('');
-  const list=S.sessions.slice(0,15).map(s=>`<li><span class="num">${esc(md(s.date))}</span><span>${esc(dayLabel(s.day))}</span><span class="num">${s.day==='C'?esc(s.rounds)+' 周':'合計 '+esc(s.tot)+' 回'}${s.pending?' <small>未同期</small>':''}</span><button class="del" data-id="${esc(s.id)}">削除</button></li>`).join('')||'<li class="empty">まだ記録がありません。A・B・Cのどれかを終えて「完了して記録する」を押すとここに並びます</li>';
+  const list=S.sessions.slice(0,15).map(s=>`<li><span class="num">${esc(md(s.date))}</span><span>${esc(dayLabel(s.day))}</span><span class="num">${s.day==='C'?esc(s.rounds)+' 周':'合計 '+esc(s.tot!=null?s.tot:Object.values(s.ex||{}).reduce((a,x)=>a+(x.reps||[]).reduce((p,q)=>p+(+q||0),0),0))+' 回'}${s.pending?' <small>未同期</small>':''}</span><button class="del" data-id="${esc(s.id)}">削除</button></li>`).join('')||'<li class="empty">まだ記録がありません。A・B・Cのどれかを終えて「完了して記録する」を押すとここに並びます</li>';
+  const bps=S.sessions.filter(s=>s.bp&&s.bp[0]>0).slice(0,8).reverse();const bmx=Math.max(1,...bps.map(s=>s.bp[0]));
+  const bpRows=bps.length?bps.map(s=>`<div class="br"><span class="bd num">${esc(md(s.date))}</span><span class="bt"><span class="bf" style="width:${(s.bp[0]/bmx*100).toFixed(1)}%"></span></span><span class="bv num">${esc(s.bp[0])}回${s.bp[1]?`<small> 持続${Math.round(s.bp[1]/s.bp[0]*100)}%</small>`:''}</span></div>`).join(''):'<p class="cinfo">C の終わりにバーピーの回数を入れると、ここに体力の推移が出ます</p>';
+  const lb=ls.get('tr-bk',null);const bkDays=lb?Math.round((new Date(ymd())-new Date(lb))/864e5):null;const bkWarn=S.sessions.length>=4&&(bkDays==null||bkDays>30);
   const mode=S.mode==='db'?'アカウントに保存中（どの端末から開いても同じ記録）':S.mode==='loading'?'保存先に接続中…':'この端末のブラウザに保存中';
   view.innerHTML=`<style>
 .wk{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 6px}
@@ -324,6 +340,8 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 .hist li.empty{display:block;color:var(--mut)}.hist small{color:var(--acc)}
 .del{min-height:36px;font-size:14px;color:var(--mut)}.del.arm{background:var(--acc);color:#fff}
 .mode{color:var(--mut);font-size:14px;margin-top:20px}
+.bkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.filebtn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--card);font-weight:700;cursor:pointer;text-align:center}
 .rules{margin:0;padding-left:1.2em}.rules li{margin-bottom:6px}
 </style>
 <section class="band"><div class="wrap">
@@ -334,11 +352,15 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></thead><tbody>${brow}</tbody></table>`:'<p class="cinfo" style="margin-top:10px">記録すると前回との差が表示されます</p>'}
 <p class="msg" id="msg"></p></div>
 <div class="sec"><h2>種目ごとの合計回数</h2><select id="tsel" aria-label="種目を選ぶ">${opts}</select>${bars}</div>
+<div class="sec"><h2>体力の推移（C のバーピー1周目）</h2>${bpRows}</div>
 <div class="sec"><h2>これまでのトレーニング</h2><ul class="hist">${list}</ul></div>
+<div class="sec"><h2>バックアップ</h2><p class="${bkWarn?'warn':'cinfo'}">記録はこのスマホの中だけにあります。${lb?`最後の保存は${bkDays}日前です。`:'まだ一度も保存していません。'}月に1回は保存しておくと安心です</p>
+<div class="bkrow"><button class="lvup" id="bk">バックアップを保存</button><label class="filebtn" for="rs">ファイルから復元</label><input type="file" id="rs" accept=".json,application/json" hidden></div></div>
 <div class="sec"><h2>レベルアップのルール</h2><ol class="rules"><li>全セットで回数の上限に届いたら、そのカードに「次のレベルへ」が出ます</li><li>レベルを上げた日は回数が落ちて当然です。下限まで戻してやり直します</li><li>余力が毎回0になる種目は量が多すぎます。セットを1つ減らします</li></ol></div>
 <p class="mode">${mode}</p>
 </div></section>`;
   $('#tsel').addEventListener('change',ev=>{trendId=ev.target.value;viewLog()});
+  $('#rs').addEventListener('change',async ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const ids=new Set(S.sessions.map(s=>s.id));let n=0;for(const s of d.sessions||[]){if(s&&s.id&&!ids.has(String(s.id))){S.sessions.push(s);n++}}S.sessions.sort((a,b)=>b.ts-a.ts);for(const[k,v]of Object.entries(d.levels||{}))if(byId[k])S.levels[k]=Math.max(S.levels[k]||0,+v||0);const bd=new Set(S.body.map(b=>b.date));for(const b of d.body||[])if(b&&b.date&&!bd.has(b.date))S.body.push(b);cache();setHeader();viewLog();$('#msg').textContent=`${n}件の記録を復元しました`}catch(e){$('#msg').textContent='このファイルは読み込めませんでした'}});
   $('#bform').addEventListener('submit',async ev=>{ev.preventDefault();const w=parseFloat($('#bw').value),c=parseFloat($('#bc').value);if(!(w>0)&&!(c>0)){$('#msg').textContent='体重か腹囲を入力してください';return}const b={date:ymd(),ts:Date.now()};if(w>0)b.w=w;if(c>0)b.c=c;await saveBodyRow(b);viewLog()});
 }
 
@@ -353,6 +375,7 @@ view.addEventListener('click',async ev=>{
     else if(t.dataset.rir!=null){x.rir=x.rir===t.dataset.rir?null:t.dataset.rir;c.querySelectorAll('[data-rir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rir===x.rir)));saveDraft()}
     else if(t.classList.contains('lvup')){S.levels[e.id]=(S.levels[e.id]||0)+1;x.reps=x.reps.map(()=>e.lo);saveDraft();await saveLevels();viewDay(k)}
   }else if(cur==='C'){if(t.id==='cgo')toggleC();else if(t.id==='crs')resetC();else if(t.id==='cdone')finishC()}
+  else if(cur==='log'&&t.id==='bk'){try{const blob=new Blob([JSON.stringify({v:1,sessions:S.sessions,levels:S.levels,body:S.body})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`training-backup-${ymd()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);ls.set('tr-bk',ymd());viewLog();$('#msg').textContent='バックアップを保存しました（ファイルアプリのダウンロードに入ります）'}catch(e){$('#msg').textContent='保存できませんでした'}}
   else if(cur==='log'&&t.classList.contains('del')){if(!t.classList.contains('arm')){t.classList.add('arm');t.textContent='本当に削除';setTimeout(()=>{if(t.isConnected){t.classList.remove('arm');t.textContent='削除'}},4000)}else{await delSession(t.dataset.id);viewLog()}}
 });
 view.addEventListener('input',ev=>{
@@ -360,11 +383,10 @@ view.addEventListener('input',ev=>{
   getDraft(cur).ex[m[1]].reps[+m[2]]=Math.max(0,parseInt(ev.target.value,10)||0);saveDraft()});
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{render(b.dataset.v);window.scrollTo(0,0)}));
 
-function render(v){cur=v;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));if(v==='A'||v==='B')viewDay(v);else if(v==='C'){hideRest();viewC()}else viewLog()}
+function render(v){cur=v;setHeader();document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));if(v==='A'||v==='B')viewDay(v);else if(v==='C'){hideRest();viewC()}else viewLog()}
 
-const now=new Date(),plan=planFor(now);
-$('#today').textContent=`${now.getMonth()+1}月${now.getDate()}日（${WD[now.getDay()]}） — ${plan?'今日は '+dayLabel(plan):'今日は休み'}`;
-render(plan||'log');
+const l0=S.sessions[0];
+render(l0&&l0.date===ymd()?'log':nextDay());
 connect();
 if(window.claude&&window.claude.use)claude.use('tts').then(t=>{tts=t}).catch(()=>{});
 }
