@@ -407,6 +407,17 @@ function evalEx(e){
   return{lv,st,remain,p:Math.max(0,Math.min(1,p)),spark,latest:at.length?tot(at[0]):null,diff:at.length>1?tot(at[0])-tot(at[1]):null,rest:rs.length?Math.round(rs.reduce((a,b)=>a+b,0)/rs.length):null}}
 function sparkSVG(pts){if(pts.length<2)return'<svg class="spark" viewBox="0 0 100 30"></svg>';const mx=Math.max(...pts.map(q=>q.v)),mn=Math.min(...pts.map(q=>q.v)),rg=mx-mn||1;const xy=pts.map((q,i)=>[4+i*(92/(pts.length-1)),26-(q.v-mn)/rg*22]);
   return `<svg class="spark" viewBox="0 0 100 30" aria-hidden="true"><polyline points="${xy.map(q=>q.map(n=>n.toFixed(1)).join(',')).join(' ')}"/>${xy.map((q,i)=>i&&pts[i].lv!==pts[i-1].lv?`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5"/>`:'').join('')}<circle class="end" cx="${xy[xy.length-1][0].toFixed(1)}" cy="${xy[xy.length-1][1].toFixed(1)}" r="3"/></svg>`}
+/* 部位ごとの週セット数：主に使う部位は1セット、補助的に使う部位は0.5セットとして数える */
+const MUS={bss:{'前もも':1,'お尻・裏もも':.5},rdl:{'お尻・裏もも':1},gob:{'前もも':1},jsq:{'前もも':.5,'お尻・裏もも':.5},calf:{'ふくらはぎ':1},
+dpu:{'胸':1,'腕（三頭）':.5},row:{'背中':1,'腕（二頭）':.5,'肩（後ろ）':.5},inv:{'背中':1,'腕（二頭）':.5},pike:{'肩（前）':1,'腕（三頭）':.5},lat:{'肩（横）':1},rear:{'肩（後ろ）':1},curl:{'腕（二頭）':1},dips:{'腕（三頭）':1,'胸':.5}};
+const MORDER=['胸','背中','肩（横）','肩（後ろ）','肩（前）','腕（二頭）','腕（三頭）','前もも','お尻・裏もも','ふくらはぎ'];
+function musSets(from,to){const t={};for(const m of MORDER)t[m]=0;for(const s of S.sessions){if(s.date<from||s.date>to||!s.ex)continue;for(const[id,x]of Object.entries(s.ex)){const m=MUS[id];if(!m||!x.reps)continue;for(const[k,w]of Object.entries(m))t[k]+=x.reps.length*w}}return t}
+function musHTML(){
+  const d=new Date(),to=ymd(d),f7=new Date(d);f7.setDate(d.getDate()-6);const f28=new Date(d);f28.setDate(d.getDate()-27);
+  const w=musSets(ymd(f7),to),m4=musSets(ymd(f28),to),first=S.sessions.length?S.sessions[S.sessions.length-1].date:to,span=Math.min(4,Math.max(1,Math.ceil((new Date(to)-new Date(first))/6048e5)));
+  const rows=MORDER.map(k=>{const v=Math.round(w[k]*10)/10,a=Math.round(m4[k]/span*10)/10,cls=a<10?'mlo':a>20?'mhi':'mok';
+    return `<div class="mr"><span class="mn">${k}</span><span class="mt"><span class="mband"></span><span class="mf ${cls}" style="width:${Math.min(100,a/24*100).toFixed(1)}%"></span></span><span class="mv num">${a}<small> 直近7日 ${v}</small></span></div>`}).join('');
+  return `<div class="sec"><h2>部位ごとの週セット数</h2>${S.sessions.length?rows:'<p class="cinfo">記録がたまると、部位ごとに週何セットやったかが出ます</p>'}<p class="cinfo">数字は1週あたりの平均セット数（最大4週の平均）。薄い帯が筋肉を大きくするのに十分とされる週10〜20セットの範囲です。オレンジの棒は帯に届いていない部位です。補助的に使う部位は0.5セットとして数えています。C のサーキットは含みません</p></div>`}
 function weekKey(ds){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
 function evalHTML(){
   const rows=['A','B'].map(k=>{const ev=DAYS[k].ex.map(e=>[e,evalEx(e)]);return{k,ev}});
@@ -431,6 +442,7 @@ ${sparkSVG(v.spark)}<p class="evv num">${v.latest==null?'—':v.latest}<small>${
   const wrows=keys.slice(-6).map(k=>{const w=wk[k]||{n:0,r:0,c:0};return `<div class="br"><span class="bd num">${md(k)}〜</span><span class="bt"><span class="bf" style="width:${(w.r/wmx*100).toFixed(1)}%"></span></span><span class="bv num">${w.r}回<small> ${w.n}日${w.c?`（C${w.c}）`:''}</small></span></div>`}).join('');
   return `<div class="sec"><h2>評価</h2><p class="evmsg">${esc(msg)}</p><div class="tally">${tally}</div></div>
 <div class="sec"><h2>週ごとの量（A・B の合計回数）</h2>${wrows}<p class="cinfo">棒は週の合計回数、右は練習した日数。量が4週続けて増えていれば順調です</p></div>
+${musHTML()}
 ${rows.map(r=>`<div class="sec"><h2>${r.k} ${DAYS[r.k].name}</h2><div class="evh"><span>種目・レベルアップまでの進み具合</span><span>推移</span><span>最新</span></div>${r.ev.map(rowHTML).join('')}</div>`).join('')}
 <details class="sec evrule"><summary>評価のルール</summary><ul class="rules">
 <li><b>★ レベルアップ可</b>：前回、全セットで回数の上限に届いた</li>
@@ -487,6 +499,12 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 .pbar{height:8px;border-radius:4px;background:var(--card);overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--acc)}
 .spark{width:84px;height:30px;display:block}.spark polyline{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}.spark circle{fill:var(--acc)}.spark circle.end{fill:var(--ink)}
 .evv{margin:0;text-align:right;font-size:22px;font-weight:800;line-height:1.1}.evv small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+.mr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 118px;gap:8px;align-items:center;margin:6px 0}
+.mn{font-size:14px;font-weight:700}
+.mt{position:relative;height:18px;background:var(--card);border-radius:5px;overflow:hidden}
+.mband{position:absolute;top:0;bottom:0;left:41.7%;width:41.7%;background:rgba(31,157,85,.18);border-left:2px solid #1f9d55;border-right:2px solid #1f9d55}
+.mf{position:absolute;left:0;top:4px;bottom:4px;border-radius:3px}.mf.mok{background:#1f9d55}.mf.mlo{background:var(--acc)}.mf.mhi{background:#c62f2f}
+.mv{font-weight:800;font-size:17px;text-align:right}.mv small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
 .evrule summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 </style>
 <section class="band"><div class="wrap">
@@ -705,6 +723,7 @@ function summary(){
     L.push(`${s.date} ${s.day} ${D.name}${s.min?`（${s.min}分${s.skip?`・飛ばし${s.skip}セット`:''}）`:s.skip?`（飛ばし${s.skip}セット）`:''}：`+D.ex.filter(e=>s.ex[e.id]).map(e=>{const x=s.ex[e.id];return `${e.n} Lv${(+x.lv||0)+1} ${x.reps.join(',')}${x.rir!=null?` 余力${x.rir}`:''}${x.rest&&x.rest.some(r=>r!=null)?` 休憩${x.rest.map(r=>r==null?'-':r).join('/')}秒`:''}${x.skip?` 飛ばし${x.skip}`:''}`}).join(' / '))}
   const body=[...S.body].sort((a,b)=>a.date<b.date?-1:1).slice(-8);
   if(body.length){L.push('','■ 体重・腹囲（古い→新しい）');for(const b of body)L.push(`${b.date} ${b.w?b.w+'kg':'-'} ${b.c?b.c+'cm':'-'}`)}
+  {const d=new Date(),f=new Date(d);f.setDate(d.getDate()-27);const m=musSets(ymd(f),ymd(d));L.push('','■ 部位ごとのセット数（直近28日の合計・補助は0.5）',MORDER.map(k=>`${k} ${Math.round(m[k]*10)/10}`).join(' / '))}
   const ws=weekStart();L.push('',`■ 今週の回数：${S.sessions.filter(s=>s.date>=ws).length} / 4`);
   return L.join('\n')}
 
