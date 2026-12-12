@@ -191,7 +191,7 @@ let db=null,uid=null,tts=null,cur=null,trendId='bss';
 
 /* 次のメニュー：直近8回の中で目標比率（A 3 : B 3 : C 2）に一番足りていないもの。前回と同じメニューは選ばない */
 function nextDay(){const done=S.sessions.slice(0,8),last=done[0]&&done[0].day,tgt={A:.375,B:.375,C:.25};let best='A',bv=-1e9;for(const k of['A','B','C']){if(k===last)continue;const v=tgt[k]*done.length-done.filter(s=>s.day===k).length;if(v>bv+1e-9){bv=v;best=k}}return best}
-function setHeader(){const d=new Date(),nx=nextDay(),l=S.sessions[0];const base=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;$('#today').textContent=l&&l.date===ymd()?`${base} — 今日は記録済み ・ 次回は ${dayLabel(nx)}`:`${base} — 次は ${dayLabel(nx)}${l?` ・ 前回 ${md(l.date)} ${l.day}`:''}`}
+function setHeader(){const d=new Date(),nx=nextDay(),l=S.sessions[0];const base=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;$('#today').textContent=(l&&l.date===ymd()?`${base} — 今日は記録済み ・ 次回は ${dayLabel(nx)}`:`${base} — 次は ${dayLabel(nx)}${l?` ・ 前回 ${md(l.date)} ${l.day}`:''}`)+(GH.tok&&ls.get('tr-gh-err','')?' ・ ⚠ 自動送信が止まっています（記録タブで確認）':'')}
 /* 同じレベルで合計回数が2回続けて落ちたら疲労のサイン */
 function drops(id){const lv=S.levels[id]||0,t=[];for(const s of S.sessions){const x=s.ex&&s.ex[id];if(x&&(x.lv||0)===lv){t.push(x.reps.reduce((a,b)=>a+(+b||0),0));if(t.length===3)break}}return t.length===3&&t[0]<t[1]&&t[1]<t[2]}
 function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
@@ -216,7 +216,7 @@ async function sync(){
   try{await ghPut('data.json',JSON.stringify({updated:new Date().toISOString(),sessions:S.sessions,levels:S.levels,body:S.body},null,1),`記録を更新 ${ymd()}`);
     await ghPut('summary.md',summary(),`要約を更新 ${ymd()}`);ls.set('tr-gh-pend',false);ls.set('tr-gh-last',Date.now());ls.set('tr-gh-err','');return true}
   catch(e){ls.set('tr-gh-err',typeof e==='number'?ghErr(e):'通信できませんでした。電波のある場所で開くと再送します');return false}
-  finally{syncing=false;if(cur==='log'&&$('#ghst'))paintSync()}}
+  finally{syncing=false;setHeader();if(cur==='log'&&$('#ghst'))paintSync()}}
 function paintSync(){
   const el=$('#ghst');if(!el)return;const err=ls.get('tr-gh-err',''),last=ls.get('tr-gh-last',0);
   el.className=err?'warn':'cinfo';
