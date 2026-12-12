@@ -194,7 +194,7 @@ B:{name:'上半身',ex:[
 {id:'curl',n:'アームカール',sets:3,lo:12,hi:15,ss:1,w:'両手に{kg}kg',cue:'終わったら休まずディップスへ',lv:['通常','3秒かけて下ろす','上で2秒止める','2個を片手で持つ（{2kg}kg・片腕ずつ）','2個持ち＋3秒かけて下ろす']},
 {id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす','足を別の椅子に乗せて','足を椅子＋3秒かけて下ろす']}]}};
 /* ダンベルの重さ（買い足したらここを変えるだけ）とレベルの共有 */
-const VER='2026-12-13b';
+const VER='2026-12-13c';
 const KG=()=>+ls.get('tr-kg',3)||3;
 const wt=s=>String(s||'').replace(/\{2kg\}/g,String(KG()*2)).replace(/\{kg\}/g,String(KG()));
 const LK=e=>e.lvOf||e.id,lvl=e=>S.levels[LK(e)]||0,lvName=(e,l)=>wt(e.lv[l==null?lvl(e):l]);
@@ -264,11 +264,11 @@ let syncT=null,syncing=false;
 function queueSync(){if(!GH.tok)return;ls.set('tr-gh-pend',true);clearTimeout(syncT);syncT=setTimeout(sync,1500)}
 async function sync(retry){
   if(!GH.tok||syncing)return false;syncing=true;let changed=false;
-  try{const g=await ghGet('data.json');if(g){try{changed=mergeRemote(JSON.parse(g.text))}catch(e){}}
+  try{const g=await ghGet('data.json');if(g){let r;try{r=JSON.parse(g.text)}catch(e){throw 'parse'}changed=mergeRemote(r)}
     const data={updated:new Date().toISOString(),sessions:S.sessions,levels:S.levels,levelsTs:S.lvTs,body:S.body,deleted:S.deleted.slice(-500),settings:{b0:ls.get('tr-b0',null),b0Ts:ls.get('tr-b0Ts',0),kg:KG(),kgTs:ls.get('tr-kgTs',0)}};
     await ghPut('data.json',JSON.stringify(data,null,1),`記録を更新 ${ymd()}`,g?g.sha:null);
     try{await ghPut('summary.md',summary(),`要約を更新 ${ymd()}`)}catch(e){}ls.set('tr-gh-pend',false);ls.set('tr-gh-last',Date.now());ls.set('tr-gh-err','');return true}
-  catch(e){if(e===409&&!retry){syncing=false;return sync(true)}ls.set('tr-gh-err',typeof e==='number'?ghErr(e):'通信できませんでした。電波のある場所で開くと再送します');return false}
+  catch(e){if(e===409&&!retry){syncing=false;return sync(true)}ls.set('tr-gh-err',e==='parse'?'送信先のデータを読めなかったので、上書きせずに止めました':typeof e==='number'?ghErr(e):'通信できませんでした。電波のある場所で開くと再送します');return false}
   finally{syncing=false;setHeader();const a=document.activeElement;if(changed&&!(a&&a.tagName==='INPUT')&&guide.hidden&&!(cur==='C'&&cs.run))render(cur);else if(cur==='log'&&$('#ghst'))paintSync()}}
 function paintSync(){
   const el=$('#ghst');if(!el)return;const err=ls.get('tr-gh-err',''),last=ls.get('tr-gh-last',0);
