@@ -107,7 +107,7 @@ async def t_double_tap_and_edit(b):
     await pg.click('.tab[data-v=B]'); await pg.click('.ex[data-id=dpu] .tick'); await pg.click('#rskip')
     await pg.evaluate("()=>{const b=document.getElementById('done');b.click();b.click();b.click()}"); await pg.wait_for_timeout(400)
     check('完了の連打でも記録は1件', len(await sessions(pg)) == 1)
-    await pg.click('.det'); await pg.fill('#eddate', '2026-01-02')
+    await pg.click('#rlog'); await pg.click('.det'); await pg.fill('#eddate', '2026-01-02')
     inp = await pg.query_selector('.edit [data-ex=dpu]'); await inp.fill('9'); await pg.click('#edsave')
     s = (await sessions(pg))[0]
     check('履歴の修正（日付・回数）', s['date'] == '2026-01-02' and s['ex']['dpu']['reps'] == [9] and 'u' in s, json.dumps(s)[:120])
@@ -158,10 +158,24 @@ async def t_circuit_and_chart(b):
         await pg.select_option('#gsel', m); await pg.wait_for_timeout(80)
     check('グラフ：全項目でエラーなし', not pg.errs, ';'.join(pg.errs))
 
+
+async def t_home_result_demo(b):
+    pg = await page(b, URL)
+    check('最初の画面はホーム', await pg.is_visible('.hnext'))
+    nx = (await pg.text_content('.hnext h2'))[0]
+    await pg.click('#hmenu'); await pg.click('.ex .demo'); await pg.wait_for_timeout(300)
+    check('カードで動きのお手本が動く', await pg.evaluate("document.querySelector('.cfig line')!==null"))
+    await pg.click('.ex .tick'); await pg.click('#rskip'); await pg.click('#done'); await pg.wait_for_timeout(300)
+    check('完了後に結果画面が出る', await pg.is_visible('.res'))
+    await pg.click('#rhome')
+    check('ホームが記録済みになる', '記録済み' in await pg.text_content('.hnext .hk'))
+    check('今週のリングが1回', (await pg.text_content('.ringtx b')) == '1')
+    check('ホーム・結果：エラーなし', not pg.errs, ';'.join(pg.errs))
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        for t in (t_guide_handsfree, t_skip_pause, t_rir_and_goal, t_double_tap_and_edit, t_midnight, t_two_devices, t_circuit_and_chart):
+        for t in (t_guide_handsfree, t_skip_pause, t_rir_and_goal, t_double_tap_and_edit, t_midnight, t_two_devices, t_circuit_and_chart, t_home_result_demo):
             try:
                 await t(b)
             except Exception as e:
