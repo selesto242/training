@@ -102,6 +102,49 @@ h1,h2,h3{margin:0;line-height:1.15}
 <button id="r30">＋30秒</button><button id="rskip">閉じる</button>
 </div>
 
+<style>
+.guide{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,5vw) calc(16px + env(safe-area-inset-bottom,0px))}
+.guide[hidden]{display:none}
+.gin{max-width:560px;margin:0 auto}
+.gtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gtop span{font-weight:700;color:var(--mut)}
+.gsw{display:flex;align-items:center;gap:6px;min-height:44px}.gsw input{width:22px;height:22px;min-height:0}
+.gmode{margin:14px 0 2px;font-weight:700;color:var(--acc)}
+.guide.resting .gmode{color:var(--mut)}
+#gname{font-size:clamp(28px,8vw,40px);line-height:1.1}
+#gmeta{font-weight:700;margin:8px 0 2px}
+.pacer{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:center;margin:16px 0}
+.pacer[hidden]{display:none}
+.ptrack{height:210px;background:var(--card);border-radius:18px;overflow:hidden;position:relative}
+.pfill{position:absolute;inset:0;background:var(--acc);transform-origin:bottom;transform:scaleY(1);transition-property:transform;transition-timing-function:linear}
+.gph{margin:0;font-size:24px;font-weight:700}
+.gcount{margin:0;font-size:80px;font-weight:800;line-height:1}
+.gtgt{margin:0 0 10px;color:var(--mut);font-size:14px}
+.grep{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;margin-top:6px}
+.grep input{text-align:center;font-size:28px;font-weight:700;min-height:56px}
+.grep .step{min-height:56px}
+.grt{font-size:clamp(80px,26vw,120px);font-weight:800;line-height:1;margin:18px 0 4px}
+#gnext{font-weight:700;margin:0 0 14px}
+.gnav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.gopt{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--mut)}.gopt input{width:22px;height:22px;min-height:0}
+</style>
+<div class="guide" id="guide" hidden><div class="gin">
+<div class="gtop"><button id="gx" class="ghost">閉じる</button><span id="gprog" class="num"></span><label class="gsw"><input type="checkbox" id="gvoice"> 音声</label></div>
+<p class="gmode" id="gmode">セット中</p>
+<h2 id="gname"></h2>
+<p id="gmeta"></p>
+<p id="gcue" class="cue"></p>
+<div id="gset">
+<div class="pacer" id="gpacer"><div class="ptrack"><div class="pfill" id="gbar"></div></div><div><p class="gph" id="gph">準備</p><p class="gcount num" id="gcount">0</p><p class="gtgt" id="gtgt"></p><button class="ghost" id="gpace">テンポを開始</button></div></div>
+<div class="grep"><button class="step" id="gminus" aria-label="1回減らす">−</button><input id="greps" class="num" type="number" inputmode="numeric" min="0" aria-label="このセットの回数"><button class="step" id="gplus" aria-label="1回増やす">＋</button></div>
+<button class="big" id="gdone">セット完了</button>
+<label class="gopt"><input type="checkbox" id="gauto"> 休憩明けにテンポを自動で始める</label>
+</div>
+<div id="grest" hidden><p class="grt num" id="grt"></p><p id="gnext"></p><div class="gnav" style="margin-top:0"><button class="ghost" id="g30">＋30秒</button><button class="lvup" id="gskip">すぐ始める</button></div></div>
+<div id="gend" hidden><p class="gph" style="margin-top:16px">全セット終了。おつかれさまでした</p><button class="big" id="gfin">完了して記録する</button></div>
+<div class="gnav" id="gnav"><button class="ghost" id="gprev">前のセットへ</button><button class="ghost" id="gnx">このセットを飛ばす</button></div>
+</div></div>
+
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -209,7 +252,7 @@ function viewDay(k){
   const D=DAYS[k],dr=getDraft(k);
   const tired=D.ex.filter(e=>drops(e.id)).length;
   const ramp=(S.sessions.length<4?`<p class="note">最初の1週間は余力2〜3回で止める（記録 ${S.sessions.length} / 4 回目まで）</p>`:'')+(tired>=3?`<p class="note">${tired}種目で回数が落ち続けています。疲れがたまっているサインなので、今回は全種目のセット数を半分にしてください（ディロード）</p>`:'');
-  view.innerHTML=`<section class="band"><div class="wrap">${ramp}<p class="rule">${k} ${D.name} ・ 各セット、あと0〜1回で止める。完了を押すと休憩タイマーが始まります</p>${D.ex.map(e=>card(e,dr.ex[e.id])).join('')}<button class="big" id="done">完了して記録する</button><p class="msg" id="msg"></p></div></section>`}
+  view.innerHTML=`<section class="band"><div class="wrap">${ramp}<button class="big" id="gstart" style="margin:0 0 14px">ガイドで始める</button><p class="rule">${k} ${D.name} ・ 各セット、あと0〜1回で止める。完了を押すと休憩タイマーが始まります</p>${D.ex.map(e=>card(e,dr.ex[e.id])).join('')}<button class="big" id="done">完了して記録する</button><p class="msg" id="msg"></p></div></section>`}
 function nextLabel(k,e,i){if(i<e.sets-1)return `次：${e.n} ${i+2}セット目`;const list=DAYS[k].ex,j=list.indexOf(e);return list[j+1]?`次：${list[j+1].n}`:'最後の種目でした'}
 async function finish(k){
   const dr=drafts[k];if(!dr)return;const ex={};let tot=0;
@@ -364,11 +407,73 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
   $('#bform').addEventListener('submit',async ev=>{ev.preventDefault();const w=parseFloat($('#bw').value),c=parseFloat($('#bc').value);if(!(w>0)&&!(c>0)){$('#msg').textContent='体重か腹囲を入力してください';return}const b={date:ymd(),ts:Date.now()};if(w>0)b.w=w;if(c>0)b.c=c;await saveBodyRow(b);viewLog()});
 }
 
+/* ---------- guide ---------- */
+const PULL=new Set(['row','inv','lat','rear','curl','calf']);
+const G={k:null,steps:[],i:0,mode:'set',rEnd:0,rT:null,pT:null,ph:0,count:0,run:false};
+const guide=$('#guide');
+function buildSteps(k){const ex=DAYS[k].ex,a=[];for(let j=0;j<ex.length;j++){const e=ex[j],f=ex[j+1];if(e.ss&&f){for(let i=0;i<Math.max(e.sets,f.sets);i++){if(i<e.sets)a.push({e,i,rest:0});if(i<f.sets)a.push({e:f,i,rest:f.rest||90})}j++}else for(let i=0;i<e.sets;i++)a.push({e,i,rest:e.rest||90})}return a}
+/* レベルの文言からテンポを組み立てる：[動作, 秒, 音の高さ, 到達位置] */
+function tempo(e){
+  if(e.id==='jsq')return null;
+  const t=e.lv[S.levels[e.id]||0],pull=PULL.has(e.id);
+  const dn=t.includes('3秒')?3:2,m=t.match(/(\d)秒止める/),bh=m&&/下で/.test(t)?+m[1]:0,th=m&&!/下で/.test(t)?+m[1]:0;
+  const D=['下ろす',dn,440,0],U=['上げる',1,880,1];
+  if(t.includes('1.5レップ'))return pull?[U,['半分下ろす',1,550,.5],['上げる',1,880,1],D]:[D,['半分上げる',1,660,.5],['下ろす',1,440,0],U];
+  const hb=bh?[['止める',bh,550,null]]:[],ht=th?[['止める',th,550,null]]:[];
+  return pull?[U,...ht,D,...hb]:[D,...hb,U,...ht]}
+const plain=e=>`${e.side?'左右':''}${e.amrap?'限界の1歩手前':(e.lo===e.hi?e.lo:e.lo+'〜'+e.hi)+'回'}`;
+function bar(pos,sec){const b=$('#gbar');b.style.transitionDuration=sec+'s';b.style.transform=`scaleY(${pos})`}
+function paceStop(){clearTimeout(G.pT);G.run=false;const b=$('#gpace');if(b)b.textContent=G.count?'テンポを再開':'テンポを開始'}
+function paceStart(){const st=G.steps[G.i],p=tempo(st.e);if(!p)return;audio();G.run=true;G.ph=0;$('#gpace').textContent='テンポを止める';bar(PULL.has(st.e.id)?0:1,0);setTimeout(paceTick,250)}
+function paceTick(){
+  if(!G.run)return;const st=G.steps[G.i],p=tempo(st.e),[n,d,f,pos]=p[G.ph];
+  beep(f,.12);$('#gph').textContent=n;if(pos!=null)bar(pos,d);
+  G.pT=setTimeout(()=>{G.ph++;if(G.ph>=p.length){G.ph=0;G.count++;$('#gcount').textContent=G.count;setReps(G.count);if(voiceOn())sayWeb(String(G.count));if(G.count===st.e.hi){beep(990,.3);vib(200)}}paceTick()},d*1000)}
+function setReps(n){const st=G.steps[G.i];const x=getDraft(G.k).ex[st.e.id];x.reps[st.i]=n;$('#greps').value=n;saveDraft()}
+function paintG(){
+  const end=G.mode==='end';guide.classList.toggle('resting',G.mode==='rest');
+  $('#gprog').textContent=`${Math.min(G.i+1,G.steps.length)} / ${G.steps.length}`;
+  $('#gset').hidden=G.mode!=='set';$('#grest').hidden=G.mode!=='rest';$('#gend').hidden=!end;$('#gnav').hidden=end;
+  if(end){$('#gmode').textContent='完了';$('#gname').textContent=`${G.k} ${DAYS[G.k].name}`;$('#gmeta').textContent='';$('#gcue').textContent='';return}
+  const st=G.steps[G.i],e=st.e,lv=S.levels[e.id]||0,x=getDraft(G.k).ex[e.id];
+  $('#gmode').textContent=G.mode==='rest'?'休憩 ・ 次はこのセット':'セット中';
+  $('#gname').textContent=e.n;
+  $('#gmeta').textContent=`${st.i+1} / ${e.sets} セット ・ ${plain(e)}${e.w?' ・ '+e.w:''}`;
+  $('#gcue').textContent=`Lv${lv+1} ${e.lv[lv]} ・ ${e.cue}`;
+  const p=tempo(e);$('#gpacer').hidden=!p;
+  if(p){$('#gtgt').textContent=`目標 ${e.hi}回${e.side?'（片側ずつ）':''} ・ 1回 ${p.reduce((a,q)=>a+q[1],0)}秒`;$('#gcount').textContent=G.count;if(!G.run)$('#gph').textContent='準備'}
+  $('#greps').value=x.reps[st.i];
+  $('#gpace').textContent=G.run?'テンポを止める':'テンポを開始'}
+function announce(){const st=G.steps[G.i];say(`${st.e.n}、${st.i+1}セット目、${plain(st.e)}`)}
+function toSet(auto){clearInterval(G.rT);G.mode='set';G.count=0;paintG();announce();if(auto&&ls.get('tr-gauto',true)&&tempo(G.steps[G.i].e))setTimeout(()=>{if(G.mode==='set'&&!G.run&&!guide.hidden)paceStart()},2600)}
+function restTick(){const s=Math.max(0,Math.ceil((G.rEnd-Date.now())/1000));$('#grt').textContent=fmt(s);if(s<=3&&s>0&&s!==G.rl){G.rl=s;beep(660,.08)}if(s===0){beep(990,.4);vib(300);toSet(true)}}
+function startGRest(sec){G.mode='rest';G.rEnd=Date.now()+sec*1000;G.rl=-1;paintG();const st=G.steps[G.i];$('#gnext').textContent=`次：${st.e.n} ${st.i+1}セット目`;say(`休憩${sec}秒。次は${st.e.n}、${st.i+1}セット目`);clearInterval(G.rT);G.rT=setInterval(restTick,200);restTick()}
+function gDone(){
+  paceStop();const st=G.steps[G.i],x=getDraft(G.k).ex[st.e.id];
+  x.reps[st.i]=Math.max(0,parseInt($('#greps').value,10)||0);x.done[st.i]=true;saveDraft();audio();
+  G.i++;if(G.i>=G.steps.length){G.mode='end';paintG();beep(990,.6);say('全セット終了です。おつかれさまでした');return}
+  if(st.rest>0)startGRest(st.rest);else{beep(880,.2);toSet(false)}}
+function openGuide(k){hideRest();audio();G.k=k;G.steps=buildSteps(k);const dr=getDraft(k);const f=G.steps.findIndex(s=>!dr.ex[s.e.id].done[s.i]);G.i=f<0?G.steps.length:f;G.count=0;$('#gvoice').checked=voiceOn();$('#gauto').checked=ls.get('tr-gauto',true);guide.hidden=false;document.body.style.overflow='hidden';lockWL();if(G.i>=G.steps.length){G.mode='end';paintG()}else toSet(false)}
+function closeGuide(){paceStop();clearInterval(G.rT);guide.hidden=true;document.body.style.overflow='';freeWL();try{speechSynthesis.cancel()}catch(e){}if(cur===G.k)viewDay(G.k)}
+$('#gx').addEventListener('click',closeGuide);
+$('#gvoice').addEventListener('change',ev=>ls.set('tr-voice',ev.target.checked));
+$('#gauto').addEventListener('change',ev=>ls.set('tr-gauto',ev.target.checked));
+$('#gpace').addEventListener('click',()=>{G.run?paceStop():paceStart()});
+$('#gminus').addEventListener('click',()=>setReps(Math.max(0,(parseInt($('#greps').value,10)||0)-1)));
+$('#gplus').addEventListener('click',()=>setReps((parseInt($('#greps').value,10)||0)+1));
+$('#greps').addEventListener('input',ev=>setReps(Math.max(0,parseInt(ev.target.value,10)||0)));
+$('#gdone').addEventListener('click',gDone);
+$('#g30').addEventListener('click',()=>{G.rEnd+=30000;restTick()});
+$('#gskip').addEventListener('click',()=>{beep(990,.3);toSet(true)});
+$('#gprev').addEventListener('click',()=>{if(G.i>0){paceStop();G.i--;const st=G.steps[G.i];getDraft(G.k).ex[st.e.id].done[st.i]=false;saveDraft();toSet(false)}});
+$('#gnx').addEventListener('click',()=>{paceStop();G.i++;if(G.i>=G.steps.length){G.mode='end';paintG()}else toSet(false)});
+$('#gfin').addEventListener('click',async()=>{const k=G.k;closeGuide();await finish(k)});
+
 /* ---------- events ---------- */
 view.addEventListener('click',async ev=>{
   const t=ev.target.closest('button');if(!t)return;
   if(cur==='A'||cur==='B'){
-    const k=cur;if(t.id==='done')return finish(k);
+    const k=cur;if(t.id==='done')return finish(k);if(t.id==='gstart')return openGuide(k);
     const c=t.closest('.ex');if(!c)return;const e=byId[c.dataset.id],x=getDraft(k).ex[e.id];
     if(t.classList.contains('step')){const i=+t.closest('.set').dataset.i;x.reps[i]=Math.max(0,(+x.reps[i]||0)+(t.dataset.a==='+'?1:-1));$(`#r-${e.id}-${i}`).value=x.reps[i];saveDraft()}
     else if(t.classList.contains('tick')){audio();const row=t.closest('.set'),i=+row.dataset.i;x.done[i]=!x.done[i];row.classList.toggle('on',x.done[i]);t.textContent=x.done[i]?'✓ 済':'完了';saveDraft();if(x.done[i]&&!e.ss)startRest(e.rest||90,nextLabel(k,e,i))}
