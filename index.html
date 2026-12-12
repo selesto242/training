@@ -406,6 +406,7 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 <div class="sec"><h2>種目ごとの合計回数</h2><select id="tsel" aria-label="種目を選ぶ">${opts}</select>${bars}</div>
 <div class="sec"><h2>体力の推移（C のバーピー1周目）</h2>${bpRows}</div>
 <div class="sec"><h2>これまでのトレーニング</h2><ul class="hist">${list}</ul></div>
+<div class="sec"><h2>Claude に渡す</h2><p class="cinfo">記録を読みやすい文章にまとめてコピーします。チャットに貼り付けると、伸び・停滞・疲れの分析やメニューの組み直しに使えます</p><button class="lvup" id="ai" style="width:100%">記録をまとめてコピー</button><p class="msg" id="aimsg"></p><textarea id="aitx" readonly hidden style="width:100%;height:180px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px"></textarea></div>
 <div class="sec"><h2>バックアップ</h2><p class="${bkWarn?'warn':'cinfo'}">記録はこのスマホの中だけにあります。${lb?`最後の保存は${bkDays}日前です。`:'まだ一度も保存していません。'}月に1回は保存しておくと安心です</p>
 <div class="bkrow"><button class="lvup" id="bk">バックアップを保存</button><label class="filebtn" for="rs">ファイルから復元</label><input type="file" id="rs" accept=".json,application/json" hidden></div></div>
 <div class="sec"><h2>レベルアップのルール</h2><ol class="rules"><li>全セットで回数の上限に届いたら、そのカードに「次のレベルへ」が出ます</li><li>レベルを上げた日は回数が落ちて当然です。下限まで戻してやり直します</li><li>余力が毎回0になる種目は量が多すぎます。セットを1つ減らします</li></ol></div>
@@ -583,6 +584,23 @@ $('#gprev').addEventListener('click',()=>{if(G.i>0){paceStop();G.i--;const st=G.
 $('#gnx').addEventListener('click',()=>{paceStop();G.i++;if(G.i>=G.steps.length){G.mode='end';paintG()}else toSet(false)});
 $('#gfin').addEventListener('click',async()=>{const k=G.k;closeGuide();await finish(k)});
 
+/* ---------- Claude に渡す要約 ---------- */
+function summary(){
+  const sum=a=>a.reduce((p,q)=>p+(+q||0),0),L=[];
+  L.push(`トレーニング記録（${ymd()} 時点・全${S.sessions.length}回）`);
+  L.push('メニュー：A 下半身 / B 上半身 / C サーキット（40秒全力・20秒休み×5種目×5周）。器具は3kgダンベル2個。目標は筋肥大・体力・見た目を同じ比重で');
+  L.push('','■ 現在のレベルと直近の合計回数（古い→新しい、各回のレベル）');
+  for(const k of['A','B']){L.push(`[${k} ${DAYS[k].name}]`);for(const e of DAYS[k].ex){const lv=S.levels[e.id]||0;const h=S.sessions.filter(s=>s.ex&&s.ex[e.id]).slice(0,6).reverse();L.push(`- ${e.n}（${e.side?'左右':''}${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}回×${e.sets}）現在Lv${lv+1}「${e.lv[lv]}」：${h.length?h.map(s=>`${sum(s.ex[e.id].reps)}(Lv${(+s.ex[e.id].lv||0)+1})`).join('→'):'記録なし'}${drops(e.id)?' ※2回連続で低下':''}`)}}
+  L.push('','■ セッション一覧（新しい順・最大20回）');
+  for(const s of S.sessions.slice(0,20)){
+    if(s.day==='C'){L.push(`${s.date} C サーキット ${s.rounds}周${s.bp?` バーピー1周目${s.bp[0]}回${s.bp[1]?`・5周目${s.bp[1]}回`:''}`:''}`);continue}
+    const D=DAYS[s.day];if(!D)continue;
+    L.push(`${s.date} ${s.day} ${D.name}：`+D.ex.filter(e=>s.ex[e.id]).map(e=>{const x=s.ex[e.id];return `${e.n} Lv${(+x.lv||0)+1} ${x.reps.join(',')}${x.rir!=null?` 余力${x.rir}`:''}`}).join(' / '))}
+  const body=[...S.body].sort((a,b)=>a.date<b.date?-1:1).slice(-8);
+  if(body.length){L.push('','■ 体重・腹囲（古い→新しい）');for(const b of body)L.push(`${b.date} ${b.w?b.w+'kg':'-'} ${b.c?b.c+'cm':'-'}`)}
+  const ws=weekStart();L.push('',`■ 今週の回数：${S.sessions.filter(s=>s.date>=ws).length} / 4`);
+  return L.join('\n')}
+
 /* ---------- events ---------- */
 view.addEventListener('click',async ev=>{
   const t=ev.target.closest('button');if(!t)return;
@@ -594,6 +612,7 @@ view.addEventListener('click',async ev=>{
     else if(t.dataset.rir!=null){x.rir=x.rir===t.dataset.rir?null:t.dataset.rir;c.querySelectorAll('[data-rir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rir===x.rir)));saveDraft()}
     else if(t.classList.contains('lvup')){S.levels[e.id]=(S.levels[e.id]||0)+1;x.reps=x.reps.map(()=>e.lo);saveDraft();await saveLevels();viewDay(k)}
   }else if(cur==='C'){if(t.id==='cgo')toggleC();else if(t.id==='crs')resetC();else if(t.id==='cdone')finishC()}
+  else if(cur==='log'&&t.id==='ai'){const txt=summary();const ta=$('#aitx');ta.value=txt;try{await navigator.clipboard.writeText(txt);$('#aimsg').textContent='コピーしました。Claude のチャットに貼り付けてください';ta.hidden=true}catch(e){ta.hidden=false;ta.focus();ta.select();$('#aimsg').textContent='自動でコピーできませんでした。下の文章を長押しして全選択→コピーしてください'}}
   else if(cur==='log'&&t.id==='bk'){try{const blob=new Blob([JSON.stringify({v:1,sessions:S.sessions,levels:S.levels,body:S.body})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`training-backup-${ymd()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);ls.set('tr-bk',ymd());viewLog();$('#msg').textContent='バックアップを保存しました（ファイルアプリのダウンロードに入ります）'}catch(e){$('#msg').textContent='保存できませんでした'}}
   else if(cur==='log'&&t.classList.contains('del')){if(!t.classList.contains('arm')){t.classList.add('arm');t.textContent='本当に削除';setTimeout(()=>{if(t.isConnected){t.classList.remove('arm');t.textContent='削除'}},4000)}else{await delSession(t.dataset.id);viewLog()}}
 });
