@@ -79,6 +79,7 @@ h1,h2,h3{margin:0;line-height:1.15}
 .rir button{min-width:48px;font-weight:600}
 .rir button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .warn{margin:0 0 10px;color:var(--acc);font-weight:700;font-size:15px}
+.ready{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:700}.ready span{margin-right:4px}.ready button{min-width:64px;font-weight:700}.ready button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .up{margin-top:12px;background:var(--acc2);border-radius:12px;padding:10px 12px}
 .up p{margin:0 0 8px;font-weight:700}
 .lvup{background:var(--acc);color:#fff;font-weight:700}
@@ -168,20 +169,25 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 
 const DAYS={
 A:{name:'下半身',ex:[
-{id:'bss',n:'ブルガリアンスクワット',sets:4,lo:8,hi:12,side:1,w:'両手に3kg',cue:'後ろ足を椅子に乗せ、前脚のかかとで押し上げる',lv:['3秒かけて下ろす','1.5レップ','下で2秒止める＋3秒下ろし']},
-{id:'rdl',n:'片脚ルーマニアンデッドリフト',sets:3,lo:10,hi:10,side:1,w:'両手に3kg',cue:'背中をまっすぐ保ち、お尻を後ろへ引く',lv:['通常','3秒かけて下ろす','下で2秒止める']},
-{id:'gob',n:'ゴブレットスクワット',sets:3,lo:12,hi:15,w:'2個を胸の前',cue:'下→半分戻る→下→全部戻るで1回',lv:['1.5レップ','3秒下ろし＋1.5レップ','下で小刻みに3回弾む']},
-{id:'jsq',n:'ジャンプスクワット',sets:3,lo:10,hi:10,rest:60,cue:'膝を柔らかく使って静かに着地',lv:['通常','着地から即ジャンプ','両手に3kg']},
-{id:'calf',n:'片脚カーフレイズ',sets:3,lo:15,hi:15,side:1,w:'片手に3kg',cue:'上で止めてから下ろす',lv:['上で1秒止める','上で2秒止める','段差でかかとを下まで落とす']}]},
+{id:'bss',n:'ブルガリアンスクワット',sets:4,lo:8,hi:12,side:1,w:'両手に{kg}kg',cue:'後ろ足を椅子に乗せ、前脚のかかとで押し上げる',lv:['3秒かけて下ろす','1.5レップ','下で2秒止める＋3秒下ろし','前足を本などの段差に乗せて3秒下ろし','段差＋下で2秒止める＋3秒下ろし']},
+{id:'rdl',n:'片脚ルーマニアンデッドリフト',sets:3,lo:10,hi:10,side:1,w:'両手に{kg}kg',cue:'背中をまっすぐ保ち、お尻を後ろへ引く',lv:['通常','3秒かけて下ろす','下で2秒止める','ダンベル2個を同じ手に持つ（{2kg}kg）','2個持ち＋3秒かけて下ろす']},
+{id:'gob',n:'ゴブレットスクワット',sets:3,lo:12,hi:15,w:'2個を胸の前',cue:'下→半分戻る→下→全部戻るで1回',lv:['1.5レップ','3秒下ろし＋1.5レップ','下で小刻みに3回弾む','下で2秒止める','下で2秒止める＋3秒下ろし']},
+{id:'jsq',n:'ジャンプスクワット',sets:2,lo:10,hi:10,rest:60,cue:'膝を柔らかく使って静かに着地',lv:['通常','着地から即ジャンプ','両手に{kg}kg','両手に{kg}kg＋着地から即ジャンプ','空中で膝を胸に引きつける']},
+{id:'calf',n:'片脚カーフレイズ',sets:3,lo:15,hi:15,side:1,w:'片手に{kg}kg',cue:'上で止めてから下ろす',lv:['上で1秒止める','上で2秒止める','段差でかかとを下まで落とす','段差＋上で2秒止める','段差＋2個を片手に（{2kg}kg）']},
+{id:'latA',lvOf:'lat',n:'サイドレイズ（A日）',sets:3,lo:15,hi:25,star:1,rest:60,w:'両手に{kg}kg',cue:'B日と同じ種目。肩は回復が早いので週2回に分けて量を確保',lv:['通常','上で1秒止める','1.5レップ','上で2秒止める＋3秒下ろし','1.5レップ＋3秒下ろし']}]},
 B:{name:'上半身',ex:[
-{id:'dpu',n:'デクラインプッシュアップ',sets:4,lo:6,hi:15,amrap:1,cue:'体を一直線に、胸が床すれすれまで',lv:['足を椅子に','足をさらに高い台に','3秒かけて下ろす']},
-{id:'row',n:'ワンハンドロウ',sets:3,lo:15,hi:20,side:1,w:'片手に3kg',cue:'肘を腰のほうへ引く',lv:['引いた位置で2秒止める','3秒かけて下ろす','1.5レップ']},
-{id:'inv',n:'斜め懸垂（机の下）',sets:3,lo:5,hi:12,amrap:1,cue:'机の端を握り、胸を机に近づける',lv:['膝を曲げて','脚を伸ばして','上で2秒止める']},
-{id:'pike',n:'パイクプッシュアップ',sets:3,lo:8,hi:12,cue:'お尻を高く上げ、頭を手の前へ下ろす',lv:['床で','足を椅子に','3秒かけて下ろす']},
-{id:'lat',n:'サイドレイズ',sets:4,lo:15,hi:25,star:1,rest:60,w:'両手に3kg',cue:'肘を少し曲げ、肩の高さまで上げる',lv:['通常','上で1秒止める','1.5レップ']},
-{id:'rear',n:'リアレイズ',sets:3,lo:15,hi:25,rest:60,w:'両手に3kg',cue:'上体を前に倒し、腕を横へ開く',lv:['通常','上で1秒止める','1.5レップ']},
-{id:'curl',n:'アームカール',sets:3,lo:12,hi:15,ss:1,w:'両手に3kg',cue:'終わったら休まずディップスへ',lv:['通常','3秒かけて下ろす','上で2秒止める']},
-{id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす']}]}};
+{id:'dpu',n:'デクラインプッシュアップ',sets:5,lo:6,hi:15,amrap:1,cue:'体を一直線に、胸が床すれすれまで',lv:['足を椅子に','足をさらに高い台に','3秒かけて下ろす','高い台＋3秒下ろし＋下で1秒止める','片腕に体重を寄せる（アーチャー）']},
+{id:'row',n:'ワンハンドロウ',sets:4,lo:15,hi:20,side:1,w:'片手に{kg}kg',cue:'肘を腰のほうへ引く',lv:['引いた位置で2秒止める','3秒かけて下ろす','1.5レップ','2個を同じ手に持つ（{2kg}kg）＋引いた位置で2秒止める','2個持ち＋1.5レップ']},
+{id:'inv',n:'斜め懸垂（机の下）',sets:4,lo:5,hi:12,amrap:1,cue:'机の端を握り、胸を机に近づける',lv:['膝を曲げて','脚を伸ばして','上で2秒止める','足を椅子に乗せて','足を椅子＋上で2秒止める']},
+{id:'pike',n:'パイクプッシュアップ',sets:3,lo:8,hi:12,cue:'お尻を高く上げ、頭を手の前へ下ろす',lv:['床で','足を椅子に','3秒かけて下ろす','足を椅子＋3秒かけて下ろす','足を椅子＋下で2秒止める']},
+{id:'lat',n:'サイドレイズ',sets:4,lo:15,hi:25,star:1,rest:60,w:'両手に{kg}kg',cue:'肘を少し曲げ、肩の高さまで上げる',lv:['通常','上で1秒止める','1.5レップ','上で2秒止める＋3秒下ろし','1.5レップ＋3秒下ろし']},
+{id:'rear',n:'リアレイズ',sets:3,lo:15,hi:25,rest:60,w:'両手に{kg}kg',cue:'上体を前に倒し、腕を横へ開く',lv:['通常','上で1秒止める','1.5レップ','上で2秒止める＋3秒下ろし','1.5レップ＋3秒下ろし']},
+{id:'curl',n:'アームカール',sets:3,lo:12,hi:15,ss:1,w:'両手に{kg}kg',cue:'終わったら休まずディップスへ',lv:['通常','3秒かけて下ろす','上で2秒止める','2個を片手で持つ（{2kg}kg・片腕ずつ）','2個持ち＋3秒かけて下ろす']},
+{id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす','足を別の椅子に乗せて','足を椅子＋3秒かけて下ろす']}]}};
+/* ダンベルの重さ（買い足したらここを変えるだけ）とレベルの共有 */
+const KG=()=>+ls.get('tr-kg',3)||3;
+const wt=s=>String(s||'').replace(/\{2kg\}/g,String(KG()*2)).replace(/\{kg\}/g,String(KG()));
+const LK=e=>e.lvOf||e.id,lvl=e=>S.levels[LK(e)]||0,lvName=(e,l)=>wt(e.lv[l==null?lvl(e):l]);
 const CI={ex:['ダンベルスラスター','バーピー','ジャンプランジ','リネゲードロウ','マウンテンクライマー'],work:40,rest:20,roundRest:60,rounds:5};
 const ALL=[...DAYS.A.ex,...DAYS.B.ex];
 const byId=Object.fromEntries(ALL.map(e=>[e.id,e]));
@@ -193,9 +199,18 @@ let db=null,uid=null,tts=null,cur=null,trendId='bss';
 
 /* 次のメニュー：直近8回の中で目標比率（A 3 : B 3 : C 2）に一番足りていないもの。前回と同じメニューは選ばない */
 function nextDay(){const done=S.sessions.slice(0,8),last=done[0]&&done[0].day,tgt={A:.375,B:.375,C:.25};let best='A',bv=-1e9;for(const k of['A','B','C']){if(k===last)continue;const v=tgt[k]*done.length-done.filter(s=>s.day===k).length;if(v>bv+1e-9){bv=v;best=k}}return best}
-function setHeader(){const d=new Date(),nx=nextDay(),l=S.sessions[0];const base=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;$('#today').textContent=(l&&l.date===ymd()?`${base} — 今日は記録済み ・ 次回は ${dayLabel(nx)}`:`${base} — 次は ${dayLabel(nx)}${l?` ・ 前回 ${md(l.date)} ${l.day}`:''}`)+(GH.tok&&ls.get('tr-gh-err','')?' ・ ⚠ 自動送信が止まっています（記録タブで確認）':'')}
+function setHeader(){const d=new Date(),nx=nextDay(),l=S.sessions[0];const base=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`;$('#today').textContent=(l&&l.date===ymd()?`${base} — 今日は記録済み ・ 次回は ${dayLabel(nx)}`:`${base} — 次は ${dayLabel(nx)}${l?` ・ 前回 ${md(l.date)} ${l.day}`:''}`)+` ・ 第${blockWeek()+1}週 ${PH[blockWeek()]}`+(GH.tok&&ls.get('tr-gh-err','')?' ・ ⚠ 自動送信が止まっています（記録タブで確認）':'')}
+/* 5週間ブロック：1〜3週 積み上げ、4週 テスト（最後のセットは限界まで）、5週 休み（セット半分） */
+const PH=['積み上げ','積み上げ','積み上げ','テスト週','休み週'];
+function blockStart(){let b=ls.get('tr-b0',null);if(!b&&S.sessions.length)b=weekKey(S.sessions[S.sessions.length-1].date);return b||weekStart()}
+function blockWeek(ds){const b=new Date(blockStart()+'T00:00:00'),w=new Date(weekKey(ds||ymd())+'T00:00:00');return ((Math.round((w-b)/6048e5)%5)+5)%5}
+const phase=ds=>{const w=blockWeek(ds);return w===3?'test':w===4?'rest':'build'};
+/* その日のセット数：休み週は半分、調子が悪い日はさらに1減（最低1） */
+function effSets(e,k){let n=e.sets;if(phase()==='rest')n=Math.ceil(n/2);const dr=drafts[k];if(dr&&dr.date===ymd()&&dr.ready==='bad')n=Math.max(1,n-1);return n}
+/* 軽い日（休み週・調子が悪い日）は、伸び・低下の比較から外す */
+const full=()=>S.sessions.filter(s=>!s.light);
 /* 同じレベルで合計回数が2回続けて落ちたら疲労のサイン */
-function drops(id){const lv=S.levels[id]||0,t=[];for(const s of S.sessions){const x=s.ex&&s.ex[id];if(x&&(x.lv||0)===lv){t.push(x.reps.reduce((a,b)=>a+(+b||0),0));if(t.length===3)break}}return t.length===3&&t[0]<t[1]&&t[1]<t[2]}
+function drops(id){const e=byId[id],lv=e?lvl(e):(S.levels[id]||0),t=[];for(const s of full()){const x=s.ex&&s.ex[id];if(x&&(x.lv||0)===lv){t.push(x.reps.reduce((a,b)=>a+(+b||0),0));if(t.length===3)break}}return t.length===3&&t[0]<t[1]&&t[1]<t[2]}
 function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
 const dayLabel=k=>k==='C'?'C サーキット':(DAYS[k]?k+' '+DAYS[k].name:'');
 
@@ -260,43 +275,47 @@ function sayWeb(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';sp
 function say(t){if(!voiceOn())return;if(tts){tts.speak(t,{language:'ja'}).catch(()=>sayWeb(t))}else sayWeb(t)}
 
 /* ---------- A / B ---------- */
+function lastFull(id){for(const s of full()){const x=s.ex&&s.ex[id];if(x&&x.reps&&x.reps.length)return{...x,date:s.date}}return null}
 function lastFor(id){for(const s of S.sessions){const x=s.ex&&s.ex[id];if(x&&x.reps&&x.reps.length)return{...x,date:s.date}}return null}
 function canUp(e,last,lv){return !!last&&lv<e.lv.length-1&&(last.lv||0)===lv&&last.reps.length>=e.sets&&last.reps.every(r=>+r>=e.hi)}
-function getDraft(k){const d=drafts[k];if(d&&d.date===ymd())return d;const ex={};for(const e of DAYS[k].ex){const last=lastFor(e.id);ex[e.id]={reps:Array.from({length:e.sets},(_,i)=>last&&last.reps[i]!=null?+last.reps[i]:e.lo),done:Array(e.sets).fill(false),rir:null}}drafts[k]={date:ymd(),ex};ls.set('tr-drafts',drafts);return drafts[k]}
+function getDraft(k){const d=drafts[k];if(d&&d.date===ymd()){for(const e of DAYS[k].ex){let x=d.ex[e.id];if(!x){const l=lastFor(e.id);x=d.ex[e.id]={reps:[],done:[],rir:null}}for(let i=x.reps.length;i<e.sets;i++){x.reps.push(e.lo);x.done.push(false)}}return d}const ex={};for(const e of DAYS[k].ex){const last=lastFor(e.id);ex[e.id]={reps:Array.from({length:e.sets},(_,i)=>last&&last.reps[i]!=null?+last.reps[i]:e.lo),done:Array(e.sets).fill(false),rir:null}}drafts[k]={date:ymd(),ex};ls.set('tr-drafts',drafts);return drafts[k]}
 const saveDraft=()=>ls.set('tr-drafts',drafts);
 /* セットの完了・取り消し・飛ばし。休憩＝前のセットが終わってから、このセットを始めるまで */
 function setSec(e,n){const p=tempo(e);return p?p.reduce((a,q)=>a+q[1],0)*(+n||0)*(e.side?2:1):0}
 function fields(x){for(const f of['skip','rest','dur','end'])x[f]=x[f]||[]}
 function markDone(k,e,i,start){const dr=getDraft(k),x=dr.ex[e.id],now=Date.now();fields(x);const st=start||now-setSec(e,x.reps[i])*1000;x.done[i]=true;x.skip[i]=false;x.dur[i]=Math.max(0,Math.round((now-st)/1000));x.rest[i]=dr.lastEnd?Math.max(0,Math.round((st-dr.lastEnd)/1000)):null;if(!dr.t0)dr.t0=st;dr.prevEnd=dr.lastEnd;dr.lastEnd=now;x.end[i]=now;saveDraft()}
 function markUndo(k,e,i,skip){const dr=getDraft(k),x=dr.ex[e.id];fields(x);if(x.done[i]&&dr.lastEnd===x.end[i])dr.lastEnd=dr.prevEnd||null;x.done[i]=false;x.skip[i]=!!skip;x.rest[i]=null;x.dur[i]=null;x.end[i]=null;saveDraft()}
-function target(e){const r=e.amrap?`限界の1歩手前（目安<span class="num">${e.lo}〜${e.hi}</span>回）`:`<span class="num">${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}</span>回`;return `${e.side?'左右':''}${r} × <span class="num">${e.sets}</span>${e.w?' ・ '+e.w:''}`}
-function card(e,x){
-  const lv=S.levels[e.id]||0,last=lastFor(e.id),up=canUp(e,last,lv);
+function target(e,n){const r=e.amrap?`限界の1歩手前（目安<span class="num">${e.lo}〜${e.hi}</span>回）`:`<span class="num">${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}</span>回`;return `${e.side?'左右':''}${r} × <span class="num">${n==null?e.sets:n}</span>${e.w?' ・ '+wt(e.w):''}`}
+function card(e,x,k){
+  const lv=lvl(e),last=lastFor(e.id),up=canUp(e,lastFull(e.id),lv),n=effSets(e,k);
   const sk=i=>!x.done[i]&&x.skip&&x.skip[i];
-  const sets=x.reps.map((r,i)=>`<div class="set${x.done[i]?' on':sk(i)?' skip':''}" data-i="${i}"><span class="sn num">${i+1}</span><button class="step" data-a="-" aria-label="1回減らす">−</button><input class="num" type="number" inputmode="numeric" min="0" id="r-${e.id}-${i}" value="${esc(r)}" aria-label="${e.n} ${i+1}セット目の回数"><button class="step" data-a="+" aria-label="1回増やす">＋</button><button class="tick">${x.done[i]?'✓ 済':sk(i)?'飛ばした':'完了'}</button></div>`).join('');
+  const sets=x.reps.slice(0,n).map((r,i)=>`<div class="set${x.done[i]?' on':sk(i)?' skip':''}" data-i="${i}"><span class="sn num">${i+1}</span><button class="step" data-a="-" aria-label="1回減らす">−</button><input class="num" type="number" inputmode="numeric" min="0" id="r-${e.id}-${i}" value="${esc(r)}" aria-label="${e.n} ${i+1}セット目の回数"><button class="step" data-a="+" aria-label="1回増やす">＋</button><button class="tick">${x.done[i]?'✓ 済':sk(i)?'飛ばした':'完了'}</button></div>`).join('');
   const rir=['0','1','2','3+'].map(v=>`<button data-rir="${v}" aria-pressed="${x.rir===v}">${v}</button>`).join('');
   const prev=last?`前回（${esc(md(last.date))}）<span class="num">${last.reps.map(esc).join('・')}</span>${last.rir!=null?' ・ 余力'+esc(last.rir):''}`:'前回の記録なし';
   return `<article class="ex${e.star?' star':''}" data-id="${e.id}">
-<div class="exh"><h3>${e.n}</h3><span class="lv">Lv${lv+1}・${e.lv[lv]}</span></div>
-<p class="tg">${target(e)}</p><p class="cue">${e.cue}</p><p class="prev">${prev}</p>
+<div class="exh"><h3>${e.n}</h3><span class="lv">Lv${lv+1}・${lvName(e,lv)}</span></div>
+<p class="tg">${target(e,n)}</p><p class="cue">${e.cue}</p><p class="prev">${prev}</p>
 ${drops(e.id)?`<p class="warn">回数が2回続けて落ちています。今日は${e.sets-1}セットで止めて回復を優先</p>`:''}
 ${sets}
 <div class="rir">最後のセットの余力 ${rir}</div>
-${up?`<div class="up"><p>前回、全セットで${e.hi}回に届きました</p><button class="lvup">次のレベルへ：${e.lv[lv+1]}</button></div>`:''}
+${up?`<div class="up"><p>前回、全セットで${e.hi}回に届きました</p><button class="lvup">次のレベルへ：${lvName(e,lv+1)}</button></div>`:''}
 </article>`}
 function viewDay(k){
   const D=DAYS[k],dr=getDraft(k);
   const tired=D.ex.filter(e=>drops(e.id)).length;
-  const ramp=(S.sessions.length<4?`<p class="note">最初の1週間は余力2〜3回で止める（記録 ${S.sessions.length} / 4 回目まで）</p>`:'')+(tired>=3?`<p class="note">${tired}種目で回数が落ち続けています。疲れがたまっているサインなので、今回は全種目のセット数を半分にしてください（ディロード）</p>`:'');
-  view.innerHTML=`<section class="band"><div class="wrap">${ramp}<button class="big" id="gstart" style="margin:0 0 14px">ガイドで始める</button><p class="rule">${k} ${D.name} ・ 各セット、あと0〜1回で止める。完了を押すと休憩タイマーが始まります</p>${D.ex.map(e=>card(e,dr.ex[e.id])).join('')}<button class="big" id="done">完了して記録する</button><p class="msg" id="msg"></p></div></section>`}
-function nextLabel(k,e,i){if(i<e.sets-1)return `次：${e.n} ${i+2}セット目`;const list=DAYS[k].ex,j=list.indexOf(e);return list[j+1]?`次：${list[j+1].n}`:'最後の種目でした'}
+  const ph=phase(),bw=blockWeek();
+  const phn=ph==='test'?`<p class="note">第${bw+1}週・テスト週：各種目の最後のセットは目標で止まらず、限界まで数えます。止めるときはお手本をタップ（左右の種目はいつもどおり）</p>`:ph==='rest'?`<p class="note">第${bw+1}週・休み週：セット数を半分にしています。回数はいつもどおりで大丈夫です。ここで疲れを抜くと、次の週から伸びが戻ります</p>`:'';
+  const rd=dr.ready||'';const ready=`<div class="ready"><span>今日の調子</span>${[['good','良い'],['ok','普通'],['bad','悪い']].map(([v,l])=>`<button data-ready="${v}" aria-pressed="${rd===v}">${l}</button>`).join('')}</div>${rd==='bad'?'<p class="cinfo" style="margin:6px 0 0">各種目を1セット減らしました。今日の記録は伸び・低下の判定から外します</p>':''}`;
+  const ramp=phn+(S.sessions.length<4?`<p class="note">最初の1週間は余力2〜3回で止める（記録 ${S.sessions.length} / 4 回目まで）</p>`:'')+(tired>=3?`<p class="note">${tired}種目で回数が落ち続けています。疲れがたまっているサインなので、今回は全種目のセット数を半分にしてください（ディロード）</p>`:'');
+  view.innerHTML=`<section class="band"><div class="wrap">${ramp}${ready}<button class="big" id="gstart" style="margin:14px 0">ガイドで始める</button><p class="rule">${k} ${D.name} ・ 各セット、あと0〜1回で止める。完了を押すと休憩タイマーが始まります</p>${D.ex.map(e=>card(e,dr.ex[e.id],k)).join('')}<button class="big" id="done">完了して記録する</button><p class="msg" id="msg"></p></div></section>`}
+function nextLabel(k,e,i){if(i<effSets(e,k)-1)return `次：${e.n} ${i+2}セット目`;const list=DAYS[k].ex,j=list.indexOf(e);return list[j+1]?`次：${list[j+1].n}`:'最後の種目でした'}
 async function finish(k){
   const dr=drafts[k];if(!dr)return;const ex={};let tot=0;
   let skip=0;
   for(const e of DAYS[k].ex){const x=dr.ex[e.id];const idx=x.done.map((d,i)=>d?i:-1).filter(i=>i>=0),reps=idx.map(i=>+x.reps[i]||0),sk=(x.skip||[]).filter((s,i)=>s&&!x.done[i]).length;skip+=sk;
-    if(reps.length){ex[e.id]={reps,rir:x.rir,lv:S.levels[e.id]||0,rest:idx.map(i=>x.rest&&x.rest[i]!=null?x.rest[i]:null),dur:idx.map(i=>x.dur&&x.dur[i]!=null?x.dur[i]:null)};if(sk)ex[e.id].skip=sk;tot+=reps.reduce((a,b)=>a+b,0)}}
+    if(reps.length){ex[e.id]={reps,rir:x.rir,lv:lvl(e),rest:idx.map(i=>x.rest&&x.rest[i]!=null?x.rest[i]:null),dur:idx.map(i=>x.dur&&x.dur[i]!=null?x.dur[i]:null)};if(sk)ex[e.id].skip=sk;tot+=reps.reduce((a,b)=>a+b,0)}}
   if(!tot){$('#msg').textContent='完了にしたセットがまだありません';return}
-  const s={id:String(Date.now()),date:ymd(),day:k,ts:Date.now(),ex,tot};if(skip)s.skip=skip;if(dr.t0&&dr.lastEnd)s.min=Math.max(1,Math.round((dr.lastEnd-dr.t0)/60000));
+  const s={id:String(Date.now()),date:ymd(),day:k,ts:Date.now(),ex,tot,kg:KG(),wk:blockWeek()+1};if(skip)s.skip=skip;if(dr.ready)s.ready=dr.ready;if(phase()==='rest'||dr.ready==='bad')s.light=1;if(!ls.get('tr-b0',null))ls.set('tr-b0',weekKey(ymd()));if(dr.t0&&dr.lastEnd)s.min=Math.max(1,Math.round((dr.lastEnd-dr.t0)/60000));
   await saveSession(s);
   delete drafts[k];saveDraft();hideRest();render('log');window.scrollTo(0,0)}
 
@@ -387,7 +406,7 @@ async function finishC(){
   const st=STEPS[cs.i];const rounds=cs.done?CI.rounds:(st.t==='round'?st.r:st.r-1);
   if(rounds<1){$('#msg').textContent='まだ1周も終わっていません';return}
   const b1=parseInt($('#bp1').value,10),b5=parseInt($('#bp5').value,10);
-  const s={id:String(Date.now()),date:ymd(),day:'C',ts:Date.now(),rounds,ex:{}};if(b1>0)s.bp=[b1,b5>0?b5:null];
+  const s={id:String(Date.now()),date:ymd(),day:'C',ts:Date.now(),rounds,ex:{},wk:blockWeek()+1};if(!ls.get('tr-b0',null))ls.set('tr-b0',weekKey(ymd()));if(b1>0)s.bp=[b1,b5>0?b5:null];
   await saveSession(s);
   resetC();render('log');window.scrollTo(0,0)}
 
@@ -395,7 +414,7 @@ async function finishC(){
 /* ---------- 推移の評価（ルールはすべて記録タブに明記） ---------- */
 const ST={up:['伸び','↑','s-up'],lvup:['レベルアップ可','★','s-lv'],down:['低下','↓','s-dn'],dip:['一時的に低下','↘','s-dip'],flat:['横ばい','→','s-flat'],one:['記録1回','・','s-flat'],none:['未実施','—','s-flat']};
 function evalEx(e){
-  const lv=S.levels[e.id]||0,all=S.sessions.filter(s=>s.ex&&s.ex[e.id]&&s.ex[e.id].reps.length);
+  const lv=lvl(e),all=full().filter(s=>s.ex&&s.ex[e.id]&&s.ex[e.id].reps.length);
   const tot=s=>s.ex[e.id].reps.reduce((a,b)=>a+(+b||0),0),at=all.filter(s=>(+s.ex[e.id].lv||0)===lv);
   const last=all[0]&&all[0].ex[e.id],lo0=e.lo===e.hi?0:e.lo;
   let remain=null,p=0;if(at.length){const r=at[0].ex[e.id].reps;remain=0;for(let i=0;i<e.sets;i++)remain+=Math.max(0,e.hi-(+r[i]||0));p=1-remain/(e.sets*(e.hi-lo0||1))}
@@ -409,7 +428,7 @@ function sparkSVG(pts){if(pts.length<2)return'<svg class="spark" viewBox="0 0 10
   return `<svg class="spark" viewBox="0 0 100 30" aria-hidden="true"><polyline points="${xy.map(q=>q.map(n=>n.toFixed(1)).join(',')).join(' ')}"/>${xy.map((q,i)=>i&&pts[i].lv!==pts[i-1].lv?`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5"/>`:'').join('')}<circle class="end" cx="${xy[xy.length-1][0].toFixed(1)}" cy="${xy[xy.length-1][1].toFixed(1)}" r="3"/></svg>`}
 /* 部位ごとの週セット数：主に使う部位は1セット、補助的に使う部位は0.5セットとして数える */
 const MUS={bss:{'前もも':1,'お尻・裏もも':.5},rdl:{'お尻・裏もも':1},gob:{'前もも':1},jsq:{'前もも':.5,'お尻・裏もも':.5},calf:{'ふくらはぎ':1},
-dpu:{'胸':1,'腕（三頭）':.5},row:{'背中':1,'腕（二頭）':.5,'肩（後ろ）':.5},inv:{'背中':1,'腕（二頭）':.5},pike:{'肩（前）':1,'腕（三頭）':.5},lat:{'肩（横）':1},rear:{'肩（後ろ）':1},curl:{'腕（二頭）':1},dips:{'腕（三頭）':1,'胸':.5}};
+dpu:{'胸':1,'腕（三頭）':.5},row:{'背中':1,'腕（二頭）':.5,'肩（後ろ）':.5},inv:{'背中':1,'腕（二頭）':.5},pike:{'肩（前）':1,'腕（三頭）':.5},lat:{'肩（横）':1},rear:{'肩（後ろ）':1},latA:{'肩（横）':1},curl:{'腕（二頭）':1},dips:{'腕（三頭）':1,'胸':.5}};
 const MORDER=['胸','背中','肩（横）','肩（後ろ）','肩（前）','腕（二頭）','腕（三頭）','前もも','お尻・裏もも','ふくらはぎ'];
 function musSets(from,to){const t={};for(const m of MORDER)t[m]=0;for(const s of S.sessions){if(s.date<from||s.date>to||!s.ex)continue;for(const[id,x]of Object.entries(s.ex)){const m=MUS[id];if(!m||!x.reps)continue;for(const[k,w]of Object.entries(m))t[k]+=x.reps.length*w}}return t}
 function musHTML(){
@@ -418,6 +437,17 @@ function musHTML(){
   const rows=MORDER.map(k=>{const v=Math.round(w[k]*10)/10,a=Math.round(m4[k]/span*10)/10,cls=a<10?'mlo':a>20?'mhi':'mok';
     return `<div class="mr"><span class="mn">${k}</span><span class="mt"><span class="mband"></span><span class="mf ${cls}" style="width:${Math.min(100,a/24*100).toFixed(1)}%"></span></span><span class="mv num">${a}<small> 直近7日 ${v}</small></span></div>`}).join('');
   return `<div class="sec"><h2>部位ごとの週セット数</h2>${S.sessions.length?rows:'<p class="cinfo">記録がたまると、部位ごとに週何セットやったかが出ます</p>'}<p class="cinfo">数字は1週あたりの平均セット数（最大4週の平均）。薄い帯が筋肉を大きくするのに十分とされる週10〜20セットの範囲です。オレンジの棒は帯に届いていない部位です。補助的に使う部位は0.5セットとして数えています。C のサーキットは含みません</p></div>`}
+/* 体重は水分で毎日±1kgぶれるので、7日平均（3日分以上）の週ごとの差で判断する */
+function avg7(end){const e=new Date(end+'T00:00:00'),s=new Date(e);s.setDate(e.getDate()-6);const a=S.body.filter(b=>b.w&&b.date>=ymd(s)&&b.date<=end).map(b=>+b.w);return a.length>=3?a.reduce((p,q)=>p+q,0)/a.length:null}
+function wkAgo(n){const d=new Date();d.setDate(d.getDate()-7*n);return ymd(d)}
+function avgHTML(){
+  const now=avg7(ymd()),prev=avg7(wkAgo(1));
+  if(now==null)return '<p class="cinfo">体重を毎朝（起きてトイレのあと）入れると、3日分たまった時点で7日平均が出ます。1日ごとの数字は水分で±1kg動くので、見るのは平均の変化だけで大丈夫です</p>';
+  const d=prev==null?null:now-prev;
+  const judge=d==null?'来週から先週との差が出ます':d>0.5?'増え方が速めです。脂肪も一緒に増えやすいペースです':d<-0.5?'減り方が速めです。筋肉も落ちやすいペースです':d>=0.1?'ゆるやかに増えています（筋肉をつけるのに向いたペース）':d<=-0.1?'ゆるやかに減っています（見た目を絞るのに向いたペース）':'ほぼ横ばいです';
+  const pts=[];for(let i=5;i>=0;i--){const v=avg7(wkAgo(i));pts.push({v,l:md(wkAgo(i))})}const vs=pts.filter(q=>q.v!=null).map(q=>q.v),mx=Math.max(...vs),mn=Math.min(...vs),rg=Math.max(.6,mx-mn);
+  const bars=pts.map(q=>`<div class="wb"><span class="wbv num">${q.v==null?'':q.v.toFixed(1)}</span><span class="wbb" style="height:${q.v==null?0:(12+(q.v-mn)/rg*48).toFixed(0)}px"></span><span class="wbl num">${q.l}</span></div>`).join('');
+  return `<p class="avg"><b class="num">${now.toFixed(1)}</b> kg <span>7日平均</span>${d!=null?`<span class="num avgd">先週比 ${d>0?'+':''}${d.toFixed(1)} kg</span>`:''}</p><p class="cinfo" style="margin:0 0 8px">${judge}</p><div class="wbs">${bars}</div>`}
 function weekKey(ds){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
 function evalHTML(){
   const rows=['A','B'].map(k=>{const ev=DAYS[k].ex.map(e=>[e,evalEx(e)]);return{k,ev}});
@@ -434,7 +464,7 @@ function evalHTML(){
   const tally=['up','lvup','dip','flat','down'].map(s=>`<span class="badge ${ST[s][2]}">${ST[s][1]} ${ST[s][0]} ${cnt(s).length}</span>`).join('');
   const rowHTML=([e,v])=>`<div class="ev"><div><p class="evn">${e.n}<span class="badge ${ST[v.st][2]}">${ST[v.st][1]} ${ST[v.st][0]}</span></p>
 <div class="pbar" title="レベルアップまで"><i style="width:${(v.p*100).toFixed(0)}%"></i></div>
-<p class="evs">Lv${v.lv+1}「${e.lv[v.lv]}」${v.remain==null?'':v.remain===0?' ・ 全セット上限に到達':` ・ 上限まであと${v.remain}回`}${v.rest?` ・ 休憩${fmt(v.rest)}`:''}</p></div>
+<p class="evs">Lv${v.lv+1}「${lvName(e,v.lv)}」${v.remain==null?'':v.remain===0?' ・ 全セット上限に到達':` ・ 上限まであと${v.remain}回`}${v.rest?` ・ 休憩${fmt(v.rest)}`:''}</p></div>
 ${sparkSVG(v.spark)}<p class="evv num">${v.latest==null?'—':v.latest}<small>${v.diff==null?'':v.diff>0?`前回+${v.diff}`:v.diff<0?`前回${v.diff}`:'前回と同じ'}</small></p></div>`;
   const wk={};for(const s of S.sessions){const k=weekKey(s.date);wk[k]=wk[k]||{n:0,r:0,c:0};wk[k].n++;if(s.day==='C')wk[k].c++;else wk[k].r+=s.tot!=null?s.tot:0}
   const keys=[];const d=new Date(weekStart()+'T00:00:00');for(let i=0;i<8;i++){keys.unshift(ymd(d));d.setDate(d.getDate()-7)}
@@ -450,6 +480,7 @@ ${rows.map(r=>`<div class="sec"><h2>${r.k} ${DAYS[r.k].name}</h2><div class="evh
 <li><b>↘ 一時的に低下</b>：前回より減ったが、続けてではない</li>
 <li><b>↑ 伸び</b>：同じレベルで前回より合計回数が増えた</li>
 <li><b>→ 横ばい</b>：前回と同じ</li>
+<li>休み週と、調子を「悪い」にした日の記録は、伸び・低下の判定から外しています</li>
 <li>オレンジの棒は、今のレベルで全セットを上限まで上げるまでの進み具合。推移の線の大きい点はレベルが変わった回です</li></ul></details>`}
 function viewLog(){
   const ws=weekStart(),n=S.sessions.filter(s=>s.date>=ws).length;
@@ -505,13 +536,15 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 .mband{position:absolute;top:0;bottom:0;left:41.7%;width:41.7%;background:rgba(31,157,85,.18);border-left:2px solid #1f9d55;border-right:2px solid #1f9d55}
 .mf{position:absolute;left:0;top:4px;bottom:4px;border-radius:3px}.mf.mok{background:#1f9d55}.mf.mlo{background:var(--acc)}.mf.mhi{background:#c62f2f}
 .mv{font-weight:800;font-size:17px;text-align:right}.mv small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+.avg{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 4px}.avg b{font-size:40px;font-weight:800;line-height:1}.avg span{color:var(--mut)}.avg .avgd{color:var(--ink);font-weight:700}
+.wbs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:end;height:110px;margin-bottom:10px}.wb{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}.wbb{width:70%;background:var(--acc);border-radius:4px 4px 0 0}.wbv{font-size:12px;font-weight:700}.wbl{font-size:12px;color:var(--mut)}
 .evrule summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 </style>
 <section class="band"><div class="wrap">
 <p class="wk"><b class="num">${n}</b><span class="num">/ 4 回</span><span>今週のトレーニング</span></p>
 <div class="dots">${[0,1,2,3].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>
 ${evalHTML()}
-<div class="sec"><h2>体重と腹囲（週1回）</h2>
+<div class="sec"><h2>体重（毎朝）と腹囲（週1回）</h2>${avgHTML()}
 <form class="bf2" id="bform"><label>体重 kg<input id="bw" type="number" inputmode="decimal" step="0.1" min="0"></label><label>腹囲 cm<input id="bc" type="number" inputmode="decimal" step="0.1" min="0"></label><button class="lvup" id="bsave" type="submit">保存</button></form>
 ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></thead><tbody>${brow}</tbody></table>`:'<p class="cinfo" style="margin-top:10px">記録すると前回との差が表示されます</p>'}
 <p class="msg" id="msg"></p></div>
@@ -519,6 +552,7 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 <div class="sec"><h2>体力の推移（C のバーピー1周目）</h2>${bpRows}</div>
 <div class="sec"><h2>これまでのトレーニング</h2><ul class="hist">${list}</ul></div>
 <div class="sec"><h2>Claude に渡す</h2><p class="cinfo">記録を読みやすい文章にまとめてコピーします。チャットに貼り付けると、伸び・停滞・疲れの分析やメニューの組み直しに使えます</p><button class="lvup" id="ai" style="width:100%">記録をまとめてコピー</button><p class="msg" id="aimsg"></p><textarea id="aitx" readonly hidden style="width:100%;height:180px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px"></textarea></div>
+<div class="sec"><h2>ダンベルの重さ</h2><p class="cinfo">重いダンベルを買い足したら、ここを変えるだけで表示と記録が切り替わります。記録には毎回その日の重さが残ります</p><div class="bkrow"><label class="ghl">1個の重さ（kg）<input id="kgin" type="number" inputmode="decimal" step="0.5" min="0.5" value="${KG()}"></label><button class="lvup" id="kgsave" style="align-self:end">保存</button></div></div>
 <div class="sec"><h2>自動送信（非公開リポジトリ）</h2><p class="cinfo">記録・削除・体重の保存のたびに、あなた専用の非公開リポジトリへ自動で送ります。トークンはこのスマホの中だけに保存されます</p>
 <div class="bkrow" style="margin-bottom:8px"><label class="ghl">リポジトリ<input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(GH.repo)}"></label><label class="ghl">トークン<input id="ght" type="password" autocomplete="off" placeholder="${GH.tok?'設定済み（変えるときだけ入力）':'github_pat_…'}"></label></div>
 <div class="bkrow"><button class="lvup" id="ghs">保存して送信テスト</button><button class="ghost" id="ghx">接続を解除</button></div><p id="ghst" class="cinfo" style="margin-top:8px"></p></div>
@@ -534,14 +568,14 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 }
 
 /* ---------- guide ---------- */
-const PULL=new Set(['row','inv','lat','rear','curl','calf']);
+const PULL=new Set(['row','inv','lat','latA','rear','curl','calf']);
 const G={k:null,steps:[],i:0,mode:'set',rEnd:0,rT:null,pT:null,ph:0,count:0,run:false};
 const guide=$('#guide');
-function buildSteps(k){const ex=DAYS[k].ex,a=[];for(let j=0;j<ex.length;j++){const e=ex[j],f=ex[j+1];if(e.ss&&f){for(let i=0;i<Math.max(e.sets,f.sets);i++){if(i<e.sets)a.push({e,i,rest:0});if(i<f.sets)a.push({e:f,i,rest:f.rest||90})}j++}else for(let i=0;i<e.sets;i++)a.push({e,i,rest:e.rest||90})}return a}
+function buildSteps(k){const ex=DAYS[k].ex,a=[];for(let j=0;j<ex.length;j++){const e=ex[j],f=ex[j+1],ne=effSets(e,k);if(e.ss&&f){const nf=effSets(f,k);for(let i=0;i<Math.max(ne,nf);i++){if(i<ne)a.push({e,i,rest:0});if(i<nf)a.push({e:f,i,rest:f.rest||90})}j++}else for(let i=0;i<ne;i++)a.push({e,i,rest:e.rest||90})}return a}
 /* レベルの文言からテンポを組み立てる：[動作, 秒, 音の高さ, 到達位置] */
 function tempo(e){
   if(e.id==='jsq')return[['しゃがむ',1.2,440,0],['跳ぶ',.8,880,1]];
-  const t=e.lv[S.levels[e.id]||0],pull=PULL.has(e.id);
+  const t=e.lv[lvl(e)],pull=PULL.has(e.id);
   const dn=t.includes('3秒')?3:2,m=t.match(/(\d)秒止める/),bh=m&&/下で/.test(t)?+m[1]:0,th=m&&!/下で/.test(t)?+m[1]:0;
   const D=['下ろす',dn,440,0],U=['上げる',1,880,1];
   if(t.includes('1.5レップ'))return pull?[U,['半分下ろす',1,550,.5],['上げる',1,880,1],D]:[D,['半分上げる',1,660,.5],['下ろす',1,440,0],U];
@@ -567,6 +601,7 @@ rear:{a:'100,50 100,62 100,84 90,116 88,150 110,116 112,150 92,82 91,104 108,82 
 curl:{a:'100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 102,78 98,56 99,78',b:'100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 113,40 98,56 110,40',db:[1,2]},
 dips:{a:'66,65 64,78 70,122 106,110 108,150 104,112 105,150 44,86 58,95 47,88 60,95',b:'64,37 62,50 68,96 105,96 108,150 103,98 105,150 60,73 58,95 62,73 60,95',pr:chair(12,58,95)}};
 for(const f of Object.values(FIG)){f.a=pp(f.a);f.b=pp(f.b)}
+FIG.latA=FIG.lat;
 const J={h:0,n:1,p:2,k1:3,a1:4,k2:5,a2:6,e1:7,w1:8,e2:9,w2:10};
 const SEG=[['n','p',0],['p','k2',1],['k2','a2',1],['n','e2',1],['e2','w2',1],['p','k1',0],['k1','a1',0],['n','e1',0],['e1','w1',0]];
 const NS='http://www.w3.org/2000/svg';
@@ -641,7 +676,7 @@ function paceTick(){
 function tapStop(){if(!G.run||G.mode!=='set')return;if(!G.counting){paceStop();return}clearTimeout(G.pT);clearInterval(G.cdT);G.run=false;G.paused=true;beep(440,.15);vib(100);paintG()}
 const stopN=()=>G.side===2?Math.min(G.c1,G.count):G.count;
 function skipNow(){paceStop();G.paused=false;if(G.mode!=='end'&&G.steps[G.i]){const st=G.steps[G.i];markUndo(G.k,st.e,st.i,true)}G.i++;if(G.i>=G.steps.length){clearInterval(G.rT);G.mode='end';paintG()}else toSet(false)}
-function goal(st){const e=st.e,l=lastFor(e.id),lv=S.levels[e.id]||0,pv=l&&(l.lv||0)===lv&&l.reps[st.i]!=null?+l.reps[st.i]:null;return pv==null?e.lo:Math.min(e.hi,Math.max(e.lo,pv+1))}
+function goal(st){const e=st.e,lv=lvl(e);if(phase()==='test'&&!e.side&&st.i===effSets(e,G.k)-1)return Infinity;let pv=null;for(const s of full()){const x=s.ex&&s.ex[e.id];if(x&&(x.lv||0)===lv&&x.reps[st.i]!=null){pv=+x.reps[st.i];break}}return pv==null?e.lo:Math.min(e.hi,Math.max(e.lo,pv+1))}
 function setReps(n){const st=G.steps[G.i];const x=getDraft(G.k).ex[st.e.id];x.reps[st.i]=n;$('#greps').value=n;saveDraft()}
 function paintG(){
   const end=G.mode==='end';guide.classList.toggle('resting',G.mode==='rest');
@@ -649,14 +684,14 @@ function paintG(){
   $('#gset').hidden=G.mode!=='set';$('#grest').hidden=G.mode!=='rest';$('#gend').hidden=!end;$('#gnav').hidden=end;
   $('#gpacer').hidden=end;
   if(end){$('#gmode').textContent='完了';$('#gname').textContent=`${G.k} ${DAYS[G.k].name}`;$('#gmeta').textContent='';$('#gcue').textContent='';return}
-  const st=G.steps[G.i],e=st.e,lv=S.levels[e.id]||0,x=getDraft(G.k).ex[e.id];
+  const st=G.steps[G.i],e=st.e,lv=lvl(e),x=getDraft(G.k).ex[e.id];
   $('#gmode').textContent=G.mode==='rest'?'休憩 ・ 次はこのセット':'セット中';
   $('#gname').textContent=e.n;
-  $('#gmeta').textContent=`${st.i+1} / ${e.sets} セット ・ ${plain(e)}${e.w?' ・ '+e.w:''}`;
-  $('#gcue').textContent=`Lv${lv+1} ${e.lv[lv]} ・ ${e.cue}`;
+  $('#gmeta').textContent=`${st.i+1} / ${effSets(e,G.k)} セット ・ ${plain(e)}${e.w?' ・ '+wt(e.w):''}`;
+  $('#gcue').textContent=`Lv${lv+1} ${lvName(e,lv)} ・ ${e.cue}`;
   const p=tempo(e),rest=G.mode==='rest';$('#gpacer').hidden=false;
   $('#gcount').hidden=rest;$('#gpace').hidden=rest;$('#ghint').hidden=rest;
-  $('#gtgt').textContent=rest?'次の動きのお手本です':`今回の目標 ${G.goal}回${e.side?'（片側ずつ・左右は自動で切り替え）':''} ・ 1回 ${p.reduce((a,q)=>a+q[1],0)}秒`;
+  $('#gtgt').textContent=rest?'次の動きのお手本です':`${G.goal===Infinity?'今回は限界まで（テスト週）':`今回の目標 ${G.goal}回`}${e.side?'（片側ずつ・左右は自動で切り替え）':''} ・ 1回 ${p.reduce((a,q)=>a+q[1],0)}秒`;
   $('#gcount').textContent=G.count;if(!G.run)$('#gph').textContent='お手本';
   $('#greps').value=x.reps[st.i];
   $('#gpace').textContent=G.run?'テンポを止める':'テンポを開始';
@@ -665,7 +700,7 @@ function paintG(){
 /* 休憩中・終了後に、直前のセットの回数を直せる */
 function paintFix(){const w=$('#gfixw'),show=(G.mode==='rest'||G.mode==='end')&&G.last!=null&&G.steps[G.last];w.hidden=!show;if(!show)return;const st=G.steps[G.last];$('#gfixl').textContent=`今のセット（${st.e.n} ${st.i+1}セット目）の回数。違っていたら直す`;$('#gfix').value=getDraft(G.k).ex[st.e.id].reps[st.i]}
 function fixReps(n){const st=G.steps[G.last];if(!st)return;getDraft(G.k).ex[st.e.id].reps[st.i]=Math.max(0,n);saveDraft();$('#gfix').value=Math.max(0,n)}
-function announce(){const st=G.steps[G.i];say(`${st.e.n}、${st.i+1}セット目、目標${G.goal}回`)}
+function announce(){const st=G.steps[G.i];say(`${st.e.n}、${st.i+1}セット目、${G.goal===Infinity?'限界まで':'目標'+G.goal+'回'}`)}
 function toSet(auto,kind){
   clearInterval(G.rT);paceStop();G.mode='set';G.count=0;G.side=1;G.c1=0;G.start=null;G.paused=false;G.goal=goal(G.steps[G.i]);resetDemo();paintG();
   if(!(auto&&ls.get('tr-gauto',true))){announce();return}
@@ -677,7 +712,7 @@ function restTick(){
   if(s===0){vib(300);toSet(true)}}
 function startGRest(sec,auto){
   G.mode='rest';G.rEnd=Date.now()+sec*1000;G.rl=-1;G.ann=sec<=10;G.goal=goal(G.steps[G.i]);paintG();const st=G.steps[G.i],ls0=G.steps[G.last],done=getDraft(G.k).ex[ls0.e.id].reps[ls0.i];
-  $('#gnext').textContent=`次：${st.e.n} ${st.i+1}セット目 ・ 目標${G.goal}回`;
+  $('#gnext').textContent=`次：${st.e.n} ${st.i+1}セット目 ・ ${G.goal===Infinity?'限界まで':'目標'+G.goal+'回'}`;
   say(`${auto?'そこまで。':''}${done}回。休憩${sec}秒`);clearInterval(G.rT);G.rT=setInterval(restTick,200);restTick()}
 function gDone(auto){
   paceStop();const st=G.steps[G.i],x=getDraft(G.k).ex[st.e.id];
@@ -713,14 +748,16 @@ function avgRest(s){const r=Object.values(s.ex||{}).flatMap(x=>x.rest||[]).filte
 function summary(){
   const sum=a=>a.reduce((p,q)=>p+(+q||0),0),L=[];
   L.push(`トレーニング記録（${ymd()} 時点・全${S.sessions.length}回）`);
-  L.push('メニュー：A 下半身 / B 上半身 / C サーキット（40秒全力・20秒休み×5種目×5周）。器具は3kgダンベル2個。目標は筋肥大・体力・見た目を同じ比重で');
+  L.push(`ブロック：今は第${blockWeek()+1}週（${PH[blockWeek()]}）。5週で1区切り（1〜3週 積み上げ、4週 テスト、5週 休み）`);
+  L.push(`メニュー：A 下半身 / B 上半身 / C サーキット（40秒全力・20秒休み×5種目×5周）。器具は${KG()}kgダンベル2個。目標は筋肥大・体力・見た目を同じ比重で`);
   L.push('','■ 現在のレベルと直近の合計回数（古い→新しい、各回のレベル）');
-  for(const k of['A','B']){L.push(`[${k} ${DAYS[k].name}]`);for(const e of DAYS[k].ex){const lv=S.levels[e.id]||0;const h=S.sessions.filter(s=>s.ex&&s.ex[e.id]).slice(0,6).reverse();L.push(`- ${e.n}（${e.side?'左右':''}${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}回×${e.sets}）現在Lv${lv+1}「${e.lv[lv]}」：${h.length?h.map(s=>`${sum(s.ex[e.id].reps)}(Lv${(+s.ex[e.id].lv||0)+1})`).join('→'):'記録なし'}${drops(e.id)?' ※2回連続で低下':''} 評価：${ST[evalEx(e).st][0]}`)}}
+  for(const k of['A','B']){L.push(`[${k} ${DAYS[k].name}]`);for(const e of DAYS[k].ex){const lv=lvl(e);const h=S.sessions.filter(s=>s.ex&&s.ex[e.id]).slice(0,6).reverse();L.push(`- ${e.n}（${e.side?'左右':''}${e.lo===e.hi?e.lo:e.lo+'〜'+e.hi}回×${e.sets}）現在Lv${lv+1}「${lvName(e,lv)}」：${h.length?h.map(s=>`${sum(s.ex[e.id].reps)}(Lv${(+s.ex[e.id].lv||0)+1})`).join('→'):'記録なし'}${drops(e.id)?' ※2回連続で低下':''} 評価：${ST[evalEx(e).st][0]}`)}}
   L.push('','■ セッション一覧（新しい順・最大20回）','回数はセットごと。休憩は、前のセットが終わってからそのセットを始めるまでの秒数（その日の最初のセットは -）');
   for(const s of S.sessions.slice(0,20)){
     if(s.day==='C'){L.push(`${s.date} C サーキット ${s.rounds}周${s.bp?` バーピー1周目${s.bp[0]}回${s.bp[1]?`・5周目${s.bp[1]}回`:''}`:''}`);continue}
     const D=DAYS[s.day];if(!D)continue;
     L.push(`${s.date} ${s.day} ${D.name}${s.min?`（${s.min}分${s.skip?`・飛ばし${s.skip}セット`:''}）`:s.skip?`（飛ばし${s.skip}セット）`:''}：`+D.ex.filter(e=>s.ex[e.id]).map(e=>{const x=s.ex[e.id];return `${e.n} Lv${(+x.lv||0)+1} ${x.reps.join(',')}${x.rir!=null?` 余力${x.rir}`:''}${x.rest&&x.rest.some(r=>r!=null)?` 休憩${x.rest.map(r=>r==null?'-':r).join('/')}秒`:''}${x.skip?` 飛ばし${x.skip}`:''}`}).join(' / '))}
+  {const a=[];for(let i=5;i>=0;i--){const v=avg7(wkAgo(i));if(v!=null)a.push(`${md(wkAgo(i))} ${v.toFixed(1)}kg`)}if(a.length)L.push('','■ 体重の7日平均（週ごと）',a.join(' → '))}
   const body=[...S.body].sort((a,b)=>a.date<b.date?-1:1).slice(-8);
   if(body.length){L.push('','■ 体重・腹囲（古い→新しい）');for(const b of body)L.push(`${b.date} ${b.w?b.w+'kg':'-'} ${b.c?b.c+'cm':'-'}`)}
   {const d=new Date(),f=new Date(d);f.setDate(d.getDate()-27);const m=musSets(ymd(f),ymd(d));L.push('','■ 部位ごとのセット数（直近28日の合計・補助は0.5）',MORDER.map(k=>`${k} ${Math.round(m[k]*10)/10}`).join(' / '))}
@@ -732,12 +769,14 @@ view.addEventListener('click',async ev=>{
   const t=ev.target.closest('button');if(!t)return;
   if(cur==='A'||cur==='B'){
     const k=cur;if(t.id==='done')return finish(k);if(t.id==='gstart')return openGuide(k);
+    if(t.dataset.ready){const dr=getDraft(k);dr.ready=dr.ready===t.dataset.ready?null:t.dataset.ready;saveDraft();viewDay(k);return}
     const c=t.closest('.ex');if(!c)return;const e=byId[c.dataset.id],x=getDraft(k).ex[e.id];
     if(t.classList.contains('step')){const i=+t.closest('.set').dataset.i;x.reps[i]=Math.max(0,(+x.reps[i]||0)+(t.dataset.a==='+'?1:-1));$(`#r-${e.id}-${i}`).value=x.reps[i];saveDraft()}
     else if(t.classList.contains('tick')){audio();const row=t.closest('.set'),i=+row.dataset.i;if(x.done[i])markUndo(k,e,i,false);else markDone(k,e,i);row.classList.toggle('on',x.done[i]);row.classList.remove('skip');t.textContent=x.done[i]?'✓ 済':'完了';if(x.done[i]&&!e.ss)startRest(e.rest||90,nextLabel(k,e,i))}
     else if(t.dataset.rir!=null){x.rir=x.rir===t.dataset.rir?null:t.dataset.rir;c.querySelectorAll('[data-rir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rir===x.rir)));saveDraft()}
-    else if(t.classList.contains('lvup')){S.levels[e.id]=(S.levels[e.id]||0)+1;x.reps=x.reps.map(()=>e.lo);saveDraft();await saveLevels();viewDay(k)}
+    else if(t.classList.contains('lvup')){S.levels[LK(e)]=lvl(e)+1;x.reps=x.reps.map(()=>e.lo);saveDraft();await saveLevels();viewDay(k)}
   }else if(cur==='C'){if(t.id==='cgo')toggleC();else if(t.id==='crs')resetC();else if(t.id==='cdone')finishC()}
+  else if(cur==='log'&&t.id==='kgsave'){const v=parseFloat($('#kgin').value);if(v>0){ls.set('tr-kg',v);viewLog()}}
   else if(cur==='log'&&t.id==='ghs'){const r=$('#ghr').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),k=$('#ght').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(r)){$('#ghst').className='warn';$('#ghst').textContent='リポジトリは「ユーザー名/リポジトリ名」の形で入れてください';return}ls.set('tr-gh-repo',r);if(k)ls.set('tr-gh-tok',k);$('#ght').value='';if(!GH.tok){paintSync();return}$('#ghst').className='cinfo';$('#ghst').textContent='送信中…';await sync();$('#ght').placeholder='設定済み（変えるときだけ入力）'}
   else if(cur==='log'&&t.id==='ghx'){try{localStorage.removeItem('tr-gh-tok')}catch(e){}ls.set('tr-gh-err','');viewLog()}
   else if(cur==='log'&&t.id==='ai'){const txt=summary();const ta=$('#aitx');ta.value=txt;try{await navigator.clipboard.writeText(txt);$('#aimsg').textContent='コピーしました。Claude のチャットに貼り付けてください';ta.hidden=true}catch(e){ta.hidden=false;ta.focus();ta.select();$('#aimsg').textContent='自動でコピーできませんでした。下の文章を長押しして全選択→コピーしてください'}}
