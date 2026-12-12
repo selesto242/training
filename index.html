@@ -113,10 +113,16 @@ h1,h2,h3{margin:0;line-height:1.15}
 .guide.resting .gmode{color:var(--mut)}
 #gname{font-size:clamp(28px,8vw,40px);line-height:1.1}
 #gmeta{font-weight:700;margin:8px 0 2px}
-.pacer{display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:center;margin:16px 0}
-.pacer[hidden]{display:none}
-.ptrack{height:210px;background:var(--card);border-radius:18px;overflow:hidden;position:relative}
-.pfill{position:absolute;inset:0;background:var(--acc);transform-origin:bottom;transform:scaleY(1);transition-property:transform;transition-timing-function:linear}
+.pacer{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:center;margin:16px 0}
+#gfig{width:100%;height:auto;background:var(--card);border-radius:18px;display:block}
+#gfig line{stroke:var(--ink);stroke-width:7;stroke-linecap:round}
+#gfig line.bk{stroke:var(--mut)}
+#gfig .hd{fill:var(--ink)}
+#gfig .db{fill:var(--acc)}
+#gfig .pr{fill:var(--line)}
+#gfig line.prl{stroke:var(--line);stroke-width:4}
+#gfig line.fl{stroke:var(--line);stroke-width:3}
+.gcount[hidden],#gpace[hidden]{display:none}
 .gph{margin:0;font-size:24px;font-weight:700}
 .gcount{margin:0;font-size:80px;font-weight:800;line-height:1}
 .gtgt{margin:0 0 10px;color:var(--mut);font-size:14px}
@@ -134,8 +140,8 @@ h1,h2,h3{margin:0;line-height:1.15}
 <h2 id="gname"></h2>
 <p id="gmeta"></p>
 <p id="gcue" class="cue"></p>
+<div class="pacer" id="gpacer"><svg id="gfig" viewBox="0 -25 200 180" role="img" aria-label="動きのお手本"></svg><div><p class="gph" id="gph">お手本</p><p class="gcount num" id="gcount">0</p><p class="gtgt" id="gtgt"></p><button class="ghost" id="gpace">テンポを開始</button></div></div>
 <div id="gset">
-<div class="pacer" id="gpacer"><div class="ptrack"><div class="pfill" id="gbar"></div></div><div><p class="gph" id="gph">準備</p><p class="gcount num" id="gcount">0</p><p class="gtgt" id="gtgt"></p><button class="ghost" id="gpace">テンポを開始</button></div></div>
 <div class="grep"><button class="step" id="gminus" aria-label="1回減らす">−</button><input id="greps" class="num" type="number" inputmode="numeric" min="0" aria-label="このセットの回数"><button class="step" id="gplus" aria-label="1回増やす">＋</button></div>
 <button class="big" id="gdone">セット完了</button>
 <label class="gopt"><input type="checkbox" id="gauto"> 休憩明けにテンポを自動で始める</label>
@@ -422,30 +428,75 @@ function tempo(e){
   const hb=bh?[['止める',bh,550,null]]:[],ht=th?[['止める',th,550,null]]:[];
   return pull?[U,...ht,D,...hb]:[D,...hb,U,...ht]}
 const plain=e=>`${e.side?'左右':''}${e.amrap?'限界の1歩手前':(e.lo===e.hi?e.lo:e.lo+'〜'+e.hi)+'回'}`;
-function bar(pos,sec){const b=$('#gbar');b.style.transitionDuration=sec+'s';b.style.transform=`scaleY(${pos})`}
-function paceStop(){clearTimeout(G.pT);G.run=false;const b=$('#gpace');if(b)b.textContent=G.count?'テンポを再開':'テンポを開始'}
-function paceStart(){const st=G.steps[G.i],p=tempo(st.e);if(!p)return;audio();G.run=true;G.ph=0;$('#gpace').textContent='テンポを止める';bar(PULL.has(st.e.id)?0:1,0);setTimeout(paceTick,250)}
+
+/* ---- 棒人間のお手本：a=一番下（位置0）、b=一番上（位置1）。関節は 頭 首 腰 膝1 足首1 膝2 足首2 肘1 手1 肘2 手2 ---- */
+const pp=s=>s.trim().split(/\s+/).map(q=>q.split(',').map(Number));
+const chair=(x1,x2,t)=>`<rect class="pr" x="${x1}" y="${t}" width="${x2-x1}" height="6" rx="2"/><line class="prl" x1="${x1+4}" y1="${t+6}" x2="${x1+4}" y2="150"/><line class="prl" x1="${x2-4}" y1="${t+6}" x2="${x2-4}" y2="150"/>`;
+const FIG={
+bss:{a:'98,55 96,68 92,112 128,118 120,150 78,142 45,115 98,90 98,112 94,90 94,112',b:'99,22 97,35 95,80 118,114 120,150 72,108 45,115 99,58 99,80 95,58 95,80',db:[1,2],pr:chair(12,56,115)},
+rdl:{a:'158,79 145,82 100,82 104,116 100,150 63,84 27,88 146,105 146,127 142,105 142,127',b:'100,20 100,33 100,78 101,114 100,150 97,114 94,146 101,56 101,78 98,56 98,78',db:[1,2]},
+gob:{a:'99,62 95,75 80,118 118,112 100,150 114,114 97,150 110,92 104,80 107,94 101,82',b:'101,20 100,33 98,78 103,114 100,150 99,114 96,150 112,52 106,40 109,54 103,42',db:[1]},
+jsq:{a:'102,59 98,72 82,115 118,110 100,150 114,112 97,150 82,90 70,102 79,92 67,104',b:'100,-2 100,11 99,56 101,92 100,128 97,92 95,127 116,22 134,12 113,25 131,15'},
+calf:{a:'100,20 100,33 100,78 101,114 100,150 94,114 80,128 101,56 101,78 98,56 99,74',b:'100,8 100,21 100,66 101,102 100,138 94,102 80,116 101,44 101,66 98,44 99,62',db:[1],toe:[113,150]},
+dpu:{a:'147,140 134,138 88,125 64,118 40,112 64,118 40,112 118,132 140,150 115,130 137,150',b:'151,103 138,105 92,109 66,111 40,112 66,111 40,112 139,128 140,150 136,128 137,150',pr:chair(8,48,112)},
+row:{a:'128,86 115,88 70,85 88,118 85,150 55,118 45,150 113,110 113,132 118,108 122,125',b:'128,86 115,88 70,85 88,118 85,150 55,118 45,150 96,74 104,96 118,108 122,125',db:[1],pr:chair(108,150,125)},
+inv:{a:'132,116 120,110 85,128 60,118 45,150 60,118 45,150 124,88 125,66 121,88 122,66',b:'133,80 121,84 88,104 62,112 45,150 62,112 45,150 104,76 125,66 101,78 122,66',pr:'<rect class="pr" x="116" y="58" width="84" height="6" rx="2"/><line class="prl" x1="194" y1="64" x2="194" y2="150"/>'},
+pike:{a:'138,140 128,130 90,84 68,118 50,150 68,118 50,150 116,136 132,150 113,134 129,150',b:'124,122 122,108 88,80 68,118 50,150 68,118 50,150 127,129 132,150 124,129 129,150'},
+lat:{a:'100,20 100,33 100,78 92,114 90,150 108,114 110,150 90,56 88,78 110,56 112,78',b:'100,20 100,33 100,78 92,114 90,150 108,114 110,150 78,38 56,40 122,38 144,40',db:[1,2],front:1},
+rear:{a:'100,50 100,62 100,84 90,116 88,150 110,116 112,150 92,82 91,104 108,82 109,104',b:'100,50 100,62 100,84 90,116 88,150 110,116 112,150 76,66 56,70 124,66 144,70',db:[1,2],front:1},
+curl:{a:'100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 102,78 98,56 99,78',b:'100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 113,40 98,56 110,40',db:[1,2]},
+dips:{a:'66,65 64,78 70,122 106,110 108,150 104,112 105,150 44,86 58,95 47,88 60,95',b:'64,37 62,50 68,96 105,96 108,150 103,98 105,150 60,73 58,95 62,73 60,95',pr:chair(12,58,95)}};
+for(const f of Object.values(FIG)){f.a=pp(f.a);f.b=pp(f.b)}
+const J={h:0,n:1,p:2,k1:3,a1:4,k2:5,a2:6,e1:7,w1:8,e2:9,w2:10};
+const SEG=[['n','p',0],['p','k2',1],['k2','a2',1],['n','e2',1],['e2','w2',1],['p','k1',0],['k1','a1',0],['n','e1',0],['e1','w1',0]];
+const svg=$('#gfig');let figId=null;
+function buildFig(id){const f=FIG[id];figId=id;svg.innerHTML=`<line class="fl" x1="0" y1="150" x2="200" y2="150"/>${f.pr||''}${SEG.map((s,i)=>`<line id="gl${i}" class="${s[2]&&!f.front?'bk':''}"/>`).join('')}${f.toe?'<line id="gl9"/>':''}<circle id="ghd" class="hd" r="10"/>${(f.db||[]).map(d=>`<rect id="gd${d}" class="db" width="16" height="7" rx="2"/>`).join('')}`}
+function drawFig(id,pos){
+  if(!FIG[id])return;if(figId!==id)buildFig(id);const f=FIG[id];
+  const P=f.a.map((q,j)=>[q[0]+(f.b[j][0]-q[0])*pos,q[1]+(f.b[j][1]-q[1])*pos]);
+  const set=(el,x1,y1,x2,y2)=>{el.setAttribute('x1',x1.toFixed(1));el.setAttribute('y1',y1.toFixed(1));el.setAttribute('x2',x2.toFixed(1));el.setAttribute('y2',y2.toFixed(1))};
+  SEG.forEach((s,i)=>{let A=P[J[s[0]]];const B=P[J[s[1]]];if(f.front&&s[0]==='n')A=[A[0]+(s[1]==='e1'?-10:10),A[1]+2];set($('#gl'+i),A[0],A[1],B[0],B[1])});
+  if(f.toe){const A=P[J.a1];set($('#gl9'),A[0],A[1],f.toe[0],f.toe[1])}
+  const h=$('#ghd');h.setAttribute('cx',P[0][0].toFixed(1));h.setAttribute('cy',P[0][1].toFixed(1));
+  for(const d of f.db||[]){const w=P[J['w'+d]],r=$('#gd'+d);r.setAttribute('x',(w[0]-8).toFixed(1));r.setAttribute('y',(w[1]-3.5).toFixed(1))}}
+/* アニメーション：テンポ中は合図と同期、それ以外は同じテンポで無音のお手本を繰り返す */
+let anim={from:1,to:1,t0:0,d:1},demo={ph:0,t0:0},raf=0;
+const startPos=e=>PULL.has(e.id)?0:1;
+const demoSteps=e=>tempo(e)||[['下ろす',.9,0,0],['跳ぶ',.5,0,1],['着地',.4,0,1]];
+function prevPos(e,p,ph){for(let j=1;j<=p.length;j++){const q=p[(ph-j+p.length)%p.length];if(q[3]!=null)return q[3]}return startPos(e)}
+function frame(now){
+  raf=requestAnimationFrame(frame);if(guide.hidden||G.mode==='end')return;
+  const e=G.steps[G.i]&&G.steps[G.i].e;if(!e)return;let pos;
+  if(G.run){pos=anim.from+(anim.to-anim.from)*Math.min(1,(now-anim.t0)/(anim.d*1000))}
+  else{const p=demoSteps(e),ph=demo.ph%p.length,q=p[ph],from=prevPos(e,p,ph),k=Math.min(1,(now-demo.t0)/(q[1]*1000));pos=q[3]==null?from:from+(q[3]-from)*k;if(k>=1){demo.ph=(ph+1)%p.length;demo.t0=now}}
+  G.pos=pos;drawFig(e.id,pos)}
+function resetDemo(){demo={ph:0,t0:performance.now()}}
+function paceStop(){clearTimeout(G.pT);G.run=false;resetDemo();const b=$('#gpace');if(b)b.textContent=G.count?'テンポを再開':'テンポを開始';const g=$('#gph');if(g)g.textContent='お手本'}
+function paceStart(){const st=G.steps[G.i],p=tempo(st.e);if(!p)return;audio();G.run=true;G.ph=0;$('#gpace').textContent='テンポを止める';const s=startPos(st.e);anim={from:s,to:s,t0:performance.now(),d:.25};$('#gph').textContent='構えて';setTimeout(paceTick,700)}
 function paceTick(){
   if(!G.run)return;const st=G.steps[G.i],p=tempo(st.e),[n,d,f,pos]=p[G.ph];
-  beep(f,.12);$('#gph').textContent=n;if(pos!=null)bar(pos,d);
+  beep(f,.12);$('#gph').textContent=n;anim={from:G.pos,to:pos==null?G.pos:pos,t0:performance.now(),d};
   G.pT=setTimeout(()=>{G.ph++;if(G.ph>=p.length){G.ph=0;G.count++;$('#gcount').textContent=G.count;setReps(G.count);if(voiceOn())sayWeb(String(G.count));if(G.count===st.e.hi){beep(990,.3);vib(200)}}paceTick()},d*1000)}
 function setReps(n){const st=G.steps[G.i];const x=getDraft(G.k).ex[st.e.id];x.reps[st.i]=n;$('#greps').value=n;saveDraft()}
 function paintG(){
   const end=G.mode==='end';guide.classList.toggle('resting',G.mode==='rest');
   $('#gprog').textContent=`${Math.min(G.i+1,G.steps.length)} / ${G.steps.length}`;
   $('#gset').hidden=G.mode!=='set';$('#grest').hidden=G.mode!=='rest';$('#gend').hidden=!end;$('#gnav').hidden=end;
+  $('#gpacer').hidden=end;
   if(end){$('#gmode').textContent='完了';$('#gname').textContent=`${G.k} ${DAYS[G.k].name}`;$('#gmeta').textContent='';$('#gcue').textContent='';return}
   const st=G.steps[G.i],e=st.e,lv=S.levels[e.id]||0,x=getDraft(G.k).ex[e.id];
   $('#gmode').textContent=G.mode==='rest'?'休憩 ・ 次はこのセット':'セット中';
   $('#gname').textContent=e.n;
   $('#gmeta').textContent=`${st.i+1} / ${e.sets} セット ・ ${plain(e)}${e.w?' ・ '+e.w:''}`;
   $('#gcue').textContent=`Lv${lv+1} ${e.lv[lv]} ・ ${e.cue}`;
-  const p=tempo(e);$('#gpacer').hidden=!p;
-  if(p){$('#gtgt').textContent=`目標 ${e.hi}回${e.side?'（片側ずつ）':''} ・ 1回 ${p.reduce((a,q)=>a+q[1],0)}秒`;$('#gcount').textContent=G.count;if(!G.run)$('#gph').textContent='準備'}
+  const p=tempo(e),rest=G.mode==='rest';$('#gpacer').hidden=false;
+  $('#gcount').hidden=!p||rest;$('#gpace').hidden=!p||rest;
+  $('#gtgt').textContent=rest?'次の動きのお手本です':p?`目標 ${e.hi}回${e.side?'（片側ずつ）':''} ・ 1回 ${p.reduce((a,q)=>a+q[1],0)}秒`:'勢いよく跳ぶ種目なので、テンポの合図はありません';
+  $('#gcount').textContent=G.count;if(!G.run)$('#gph').textContent='お手本';
   $('#greps').value=x.reps[st.i];
   $('#gpace').textContent=G.run?'テンポを止める':'テンポを開始'}
 function announce(){const st=G.steps[G.i];say(`${st.e.n}、${st.i+1}セット目、${plain(st.e)}`)}
-function toSet(auto){clearInterval(G.rT);G.mode='set';G.count=0;paintG();announce();if(auto&&ls.get('tr-gauto',true)&&tempo(G.steps[G.i].e))setTimeout(()=>{if(G.mode==='set'&&!G.run&&!guide.hidden)paceStart()},2600)}
+function toSet(auto){clearInterval(G.rT);G.mode='set';G.count=0;resetDemo();paintG();announce();if(auto&&ls.get('tr-gauto',true)&&tempo(G.steps[G.i].e))setTimeout(()=>{if(G.mode==='set'&&!G.run&&!guide.hidden)paceStart()},2600)}
 function restTick(){const s=Math.max(0,Math.ceil((G.rEnd-Date.now())/1000));$('#grt').textContent=fmt(s);if(s<=3&&s>0&&s!==G.rl){G.rl=s;beep(660,.08)}if(s===0){beep(990,.4);vib(300);toSet(true)}}
 function startGRest(sec){G.mode='rest';G.rEnd=Date.now()+sec*1000;G.rl=-1;paintG();const st=G.steps[G.i];$('#gnext').textContent=`次：${st.e.n} ${st.i+1}セット目`;say(`休憩${sec}秒。次は${st.e.n}、${st.i+1}セット目`);clearInterval(G.rT);G.rT=setInterval(restTick,200);restTick()}
 function gDone(){
@@ -453,8 +504,8 @@ function gDone(){
   x.reps[st.i]=Math.max(0,parseInt($('#greps').value,10)||0);x.done[st.i]=true;saveDraft();audio();
   G.i++;if(G.i>=G.steps.length){G.mode='end';paintG();beep(990,.6);say('全セット終了です。おつかれさまでした');return}
   if(st.rest>0)startGRest(st.rest);else{beep(880,.2);toSet(false)}}
-function openGuide(k){hideRest();audio();G.k=k;G.steps=buildSteps(k);const dr=getDraft(k);const f=G.steps.findIndex(s=>!dr.ex[s.e.id].done[s.i]);G.i=f<0?G.steps.length:f;G.count=0;$('#gvoice').checked=voiceOn();$('#gauto').checked=ls.get('tr-gauto',true);guide.hidden=false;document.body.style.overflow='hidden';lockWL();if(G.i>=G.steps.length){G.mode='end';paintG()}else toSet(false)}
-function closeGuide(){paceStop();clearInterval(G.rT);guide.hidden=true;document.body.style.overflow='';freeWL();try{speechSynthesis.cancel()}catch(e){}if(cur===G.k)viewDay(G.k)}
+function openGuide(k){hideRest();audio();G.k=k;G.steps=buildSteps(k);const dr=getDraft(k);const f=G.steps.findIndex(s=>!dr.ex[s.e.id].done[s.i]);G.i=f<0?G.steps.length:f;G.count=0;$('#gvoice').checked=voiceOn();$('#gauto').checked=ls.get('tr-gauto',true);guide.hidden=false;document.body.style.overflow='hidden';lockWL();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);if(G.i>=G.steps.length){G.mode='end';paintG()}else toSet(false)}
+function closeGuide(){paceStop();clearInterval(G.rT);cancelAnimationFrame(raf);guide.hidden=true;document.body.style.overflow='';freeWL();try{speechSynthesis.cancel()}catch(e){}if(cur===G.k)viewDay(G.k)}
 $('#gx').addEventListener('click',closeGuide);
 $('#gvoice').addEventListener('change',ev=>ls.set('tr-voice',ev.target.checked));
 $('#gauto').addEventListener('change',ev=>ls.set('tr-gauto',ev.target.checked));
