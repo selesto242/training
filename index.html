@@ -194,7 +194,7 @@ B:{name:'上半身',ex:[
 {id:'curl',n:'アームカール',sets:3,lo:12,hi:15,ss:1,w:'両手に{kg}kg',cue:'終わったら休まずディップスへ',lv:['通常','3秒かけて下ろす','上で2秒止める','2個を片手で持つ（{2kg}kg・片腕ずつ）','2個持ち＋3秒かけて下ろす']},
 {id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす','足を別の椅子に乗せて','足を椅子＋3秒かけて下ろす']}]}};
 /* ダンベルの重さ（買い足したらここを変えるだけ）とレベルの共有 */
-const VER='2026-12-13c';
+const VER='2026-12-13d';
 const KG=()=>+ls.get('tr-kg',3)||3;
 const wt=s=>String(s||'').replace(/\{2kg\}/g,String(KG()*2)).replace(/\{kg\}/g,String(KG()));
 const LK=e=>e.lvOf||e.id,lvl=e=>S.levels[LK(e)]||0,lvName=(e,l)=>wt(e.lv[l==null?lvl(e):l]);
@@ -562,6 +562,50 @@ function saveEdit(id){
     for(const[k,x]of Object.entries(s.ex)){const keep=x.reps.map((r,i)=>r>0?i:-1).filter(i=>i>=0);for(const f of['reps','rest','dur'])if(x[f])x[f]=keep.map(i=>x[f][i]);if(!x.reps.length)delete s.ex[k]}
     s.tot=Object.values(s.ex).reduce((a,x)=>a+x.reps.reduce((p,q)=>p+q,0),0)}
   s.u=Date.now();S.sessions.sort(byDate);openId=null;cache();setHeader();viewLog()}
+/* ---------- 日ごとの推移グラフ（横軸は実際の日付。休んだ日は間があく） ---------- */
+let gMetric=ls.get('tr-gm','vol'),gRange=+ls.get('tr-gr',28)||28,chartRO=null,chartPts=[];
+const GM=()=>[['全体',[['vol','1日の合計回数（A と B を別の線で）'],['wt','体重（点：毎朝 / 線：7日平均）'],['rest','平均の休憩時間']]],
+  ['A 下半身',DAYS.A.ex.map(e=>[e.id,e.n+'（1セット平均）'])],['B 上半身',DAYS.B.ex.map(e=>[e.id,e.n+'（1セット平均）'])],
+  ['C サーキット',[['bp1','バーピー1周目の回数'],['bpr','バーピーの持続率（5周目÷1周目）'],['crd','周回数']]]];
+function seriesOf(key){
+  const ss=[...S.sessions].sort((a,b)=>a.date===b.date?a.ts-b.ts:(a.date<b.date?-1:1)),day=new Map(),put=(d,v)=>{if(!day.has(d))day.set(d,[]);day.get(d).push(v)};
+  const fold=(how)=>[...day.entries()].map(([d,a])=>({d,v:how==='sum'?a.reduce((p,q)=>p+q,0):a.reduce((p,q)=>p+q,0)/a.length}));
+  if(key==='wt'){const pts=S.body.filter(b=>b.w).map(b=>({d:b.date,v:+b.w})).sort((a,b)=>a.d<b.d?-1:1);return{pts,raw:true,line:pts.map(p=>({d:p.d,v:avg7(p.d)})).filter(p=>p.v!=null),unit:'kg',dec:1,marks:[]}}
+  if(key==='vol'){const a=[],b=[];for(const s of ss){if(s.day==='A')a.push({d:s.date,v:s.tot||0});if(s.day==='B')b.push({d:s.date,v:s.tot||0})}return{pts:a,pts2:b,names:['A','B'],unit:'回',dec:0,marks:[]}}
+  if(key==='rest'){for(const s of ss){const r=avgRest(s);if(r)put(s.date,r)}return{pts:fold('avg'),unit:'秒',dec:0,marks:[]}}
+  if(key==='bp1'||key==='bpr'||key==='crd'){const marks=[];let pl=null;const pts=[];for(const s of ss){if(s.day!=='C')continue;const l=s.clv||0;if(pl!=null&&l!==pl)marks.push({d:s.date,t:'Lv'+(l+1)});pl=l;
+      const v=key==='crd'?s.rounds:key==='bp1'?(s.bp&&s.bp[0]):(s.bp&&s.bp[0]&&s.bp[1]?Math.round(s.bp[1]/s.bp[0]*100):null);if(v!=null)pts.push({d:s.date,v})}
+    return{pts,unit:key==='bpr'?'%':key==='crd'?'周':'回',dec:0,marks}}
+  const marks=[],pts=[];let pl=null;for(const s of ss){const x=s.ex&&s.ex[key];if(!x||!x.reps||!x.reps.length)continue;const l=+x.lv||0;if(pl!=null&&l!==pl)marks.push({d:s.date,t:'Lv'+(l+1)});pl=l;pts.push({d:s.date,v:x.reps.reduce((a,b)=>a+(+b||0),0)/x.reps.length,lt:!!s.light})}
+  return{pts,unit:'回',dec:1,marks}}
+function chartHTML(){
+  const opts=GM().map(([g,a])=>`<optgroup label="${g}">${a.map(([k,n])=>`<option value="${k}"${k===gMetric?' selected':''}>${n}</option>`).join('')}</optgroup>`).join('');
+  const rg=[[28,'4週間'],[91,'3か月'],[0,'すべて']].map(([v,l])=>`<button data-rg="${v}" aria-pressed="${gRange===v}">${l}</button>`).join('');
+  return `<div class="sec"><h2>日ごとの推移</h2><select id="gsel" aria-label="グラフにする項目">${opts}</select><div class="rgs">${rg}</div><svg id="gch" role="img" aria-label="日ごとの推移グラフ"></svg><p class="gtip" id="gtip"></p><p class="cinfo">横軸は日付です。休んだ日は間があきます。縦の点線はレベルが変わった日、白抜きの点は休み週や調子が悪い日の記録です。点をなぞると数値が出ます</p></div>`}
+const DMS=864e5,dnum=d=>new Date(d+'T00:00:00').getTime();
+function drawChart(){
+  const svg=$('#gch');if(!svg)return;const W=svg.clientWidth||340,H=240,L=38,R=12,T=18,B=26;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const sr=seriesOf(gMetric),end=dnum(ymd()),all=[...sr.pts,...(sr.line||[])];
+  let start=gRange?end-(gRange-1)*DMS:(all.length?Math.min(...all.map(p=>dnum(p.d))):end-27*DMS);if(end-start<6*DMS)start=end-6*DMS;
+  const inR=p=>dnum(p.d)>=start&&dnum(p.d)<=end,pts=sr.pts.filter(inR),pts2=(sr.pts2||[]).filter(inR),line=(sr.line||[]).filter(inR),vals=[...pts,...pts2,...line].map(p=>p.v);
+  if(!vals.length){svg.innerHTML=`<text class="gt" x="${W/2}" y="${H/2}" text-anchor="middle">この期間の記録はまだありません</text>`;chartPts=[];$('#gtip').textContent='';return}
+  let mn=Math.min(...vals),mx=Math.max(...vals);if(mx-mn<(sr.unit==='kg'?1:2)){const c=(mx+mn)/2,hw=sr.unit==='kg'?.5:1;mn=c-hw;mx=c+hw}
+  const raw=(mx-mn)/3,p10=10**Math.floor(Math.log10(raw)),stp=[1,2,2.5,5,10].map(m=>m*p10).find(s=>s>=raw)||10*p10;mn=Math.floor(mn/stp)*stp;mx=Math.ceil(mx/stp)*stp;if(sr.unit!=='kg'&&mn<0)mn=0;
+  const X=d=>L+(dnum(d)-start)/(end-start)*(W-L-R),Y=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B);
+  const ticks=[];for(let v=mn;v<=mx+stp/2;v+=stp)ticks.push(v);const tdec=stp<1?1:0;
+  let g=ticks.map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="gt" x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end">${v.toFixed(tdec)}</text>`).join('');
+  const nx=Math.max(2,Math.min(6,Math.floor((W-L-R)/64)));for(let i=0;i<=nx;i++){const t=start+(end-start)*i/nx,d=new Date(t);g+=`<text class="gt" x="${(L+(W-L-R)*i/nx).toFixed(1)}" y="${H-8}" text-anchor="${i===0?'start':i===nx?'end':'middle'}">${d.getMonth()+1}/${d.getDate()}</text>`}
+  for(const m of sr.marks.filter(inR))g+=`<line class="mk" x1="${X(m.d).toFixed(1)}" x2="${X(m.d).toFixed(1)}" y1="${T}" y2="${H-B}"/><text class="mkt" x="${(X(m.d)>W-R-30?X(m.d)-3:X(m.d)+3).toFixed(1)}" y="${T+10}" text-anchor="${X(m.d)>W-R-30?'end':'start'}">${m.t}</text>`;
+  const path=a=>a.map((p,i)=>`${i?'L':'M'}${X(p.d).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
+  if(line.length>1)g+=`<path class="ln2" d="${path(line)}"/>`;
+  if(pts2.length){if(pts2.length>1)g+=`<path class="ln2" d="${path(pts2)}"/>`;g+=pts2.map(p=>`<circle class="pt2" cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4"/>`).join('')}
+  if(sr.names)[[pts,sr.names[0],'nmA'],[pts2,sr.names[1],'nmB']].forEach(([a,n,c])=>{const q=a[a.length-1];if(q)g+=`<text class="${c}" x="${(X(q.d)-6).toFixed(1)}" y="${(Y(q.v)-8).toFixed(1)}" text-anchor="end">${n}</text>`});if(!sr.raw&&pts.length>1)g+=`<path class="ln" d="${path(pts)}"/>`;
+  g+=pts.map(p=>`<circle class="pt${sr.raw?' raw':p.lt?' lt':''}" cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${sr.raw?3:4}"/>`).join('');
+  g+='<line class="cur" id="gcur" y1="'+T+'" y2="'+(H-B)+'" x1="-9" x2="-9"/>';svg.innerHTML=g;
+  chartPts=[...pts.map(p=>({x:X(p.d),d:p.d,v:p.v,a:(line.find(q=>q.d===p.d)||{}).v,n:sr.names&&sr.names[0]})),...pts2.map(p=>({x:X(p.d),d:p.d,v:p.v,n:sr.names[1]}))];chartPts.unit=sr.unit;chartPts.dec=sr.dec;
+  const lp=[...pts,...pts2].sort((a,b)=>a.d<b.d?-1:1).pop();$('#gtip').textContent=lp?`最新 ${md(lp.d)}：${lp.v.toFixed(sr.dec)}${sr.unit}`:''}
+function chartTip(ev){const svg=$('#gch');if(!svg||!chartPts.length)return;const r=svg.getBoundingClientRect(),x=(ev.clientX-r.left)*(svg.viewBox.baseVal.width/r.width);let b=chartPts[0];for(const p of chartPts)if(Math.abs(p.x-x)<Math.abs(b.x-x))b=p;const c=$('#gcur');c.setAttribute('x1',b.x.toFixed(1));c.setAttribute('x2',b.x.toFixed(1));
+  $('#gtip').textContent=`${md(b.d)}${b.n?' '+b.n:''}：${b.v.toFixed(chartPts.dec)}${chartPts.unit}${b.a!=null?`（7日平均 ${b.a.toFixed(1)}kg）`:''}`}
 function viewLog(){
   const ws=weekStart(),n=S.sessions.filter(s=>s.date>=ws).length;
   const body=[...S.body].sort((a,b)=>a.date<b.date?1:-1);
@@ -590,7 +634,15 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 .br{display:grid;grid-template-columns:44px minmax(0,1fr) 84px;gap:8px;align-items:center;margin:6px 0}
 .bd{color:var(--mut);font-size:14px}.bt{background:var(--card);border-radius:6px;height:22px;overflow:hidden}.bf{display:block;height:100%;background:var(--acc)}
 .bv{font-weight:700}.bv small{color:var(--mut);font-weight:400}
-#tsel{width:100%;margin-bottom:8px}
+#gsel{width:100%;margin-bottom:8px}
+.rgs{display:flex;gap:6px;margin-bottom:8px}.rgs button{flex:1;font-weight:700}.rgs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#gch{width:100%;height:240px;display:block;background:var(--card);border-radius:14px;touch-action:pan-y}
+#gch .gl{stroke:var(--line);stroke-width:1}#gch .gt{fill:var(--mut);font-size:11px;font-family:Outfit,system-ui,sans-serif}
+#gch .ln{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round}#gch .ln2{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
+#gch .pt{fill:var(--acc)}#gch .pt.lt{fill:var(--card);stroke:var(--acc);stroke-width:2}#gch .pt.raw{fill:var(--mut);opacity:.7}
+#gch .mk{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}#gch .mkt{fill:var(--ink);font-size:11px;font-weight:700}
+#gch .cur{stroke:var(--ink);stroke-width:1}#gch .pt2{fill:var(--ink)}#gch .nmA{fill:var(--acc);font-weight:800;font-size:13px}#gch .nmB{fill:var(--ink);font-weight:800;font-size:13px}
+.gtip{min-height:1.6em;margin:6px 0 0;font-weight:700}
 .hist{list-style:none;padding:0;margin:0}.hist li{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .hist li.empty{display:block;color:var(--mut)}.hist small{color:var(--acc)}.hist small.rs{color:var(--mut);display:block}
 .del,.det{min-height:36px;font-size:14px;color:var(--mut);padding:0 10px}
@@ -626,12 +678,12 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;
 <section class="band"><div class="wrap">
 ${qwHTML()}<p class="wk"><b class="num">${n}</b><span class="num">/ 4 回</span><span>今週のトレーニング</span></p>
 <div class="dots">${[0,1,2,3].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>
+${chartHTML()}
 ${evalHTML()}
 <div class="sec"><h2>体重（毎朝）と腹囲（週1回）</h2>${avgHTML()}
 <form class="bf2" id="bform"><label>体重 kg<input id="bw" type="number" inputmode="decimal" step="0.1" min="0"></label><label>腹囲 cm<input id="bc" type="number" inputmode="decimal" step="0.1" min="0"></label><button class="lvup" id="bsave" type="submit">保存</button></form>
 ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></thead><tbody>${brow}</tbody></table>`:'<p class="cinfo" style="margin-top:10px">記録すると前回との差が表示されます</p>'}
 <p class="msg" id="msg"></p></div>
-<div class="sec"><h2>種目ごとの合計回数</h2><select id="tsel" aria-label="種目を選ぶ">${opts}</select>${bars}</div>
 <div class="sec"><h2>体力の推移（C のバーピー1周目）</h2>${bpRows}</div>
 <div class="sec"><h2>これまでのトレーニング</h2><ul class="hist">${list}</ul></div>
 <div class="sec"><h2>Claude に渡す</h2><p class="cinfo">記録を読みやすい文章にまとめてコピーします。チャットに貼り付けると、伸び・停滞・疲れの分析やメニューの組み直しに使えます</p><button class="lvup" id="ai" style="width:100%">記録をまとめてコピー</button><p class="msg" id="aimsg"></p><textarea id="aitx" readonly hidden style="width:100%;height:180px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px"></textarea></div>
@@ -644,7 +696,10 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 <div class="sec"><h2>レベルアップのルール</h2><ol class="rules"><li>全セットで回数の上限に届いたら、そのカードに「次のレベルへ」が出ます</li><li>レベルを上げた日は回数が落ちて当然です。下限まで戻してやり直します</li><li>余力が毎回0になる種目は量が多すぎます。セットを1つ減らします</li></ol></div>
 <p class="mode">${mode} ・ バージョン ${VER}</p><button class="ghost" id="upd" style="width:100%">最新版を読み込む</button><p class="cinfo" style="margin-top:6px">ホーム画面のアプリは古い版を覚えていることがあります。新しい機能が出ないときに押してください。記録は消えません</p>
 </div></section>`;
-  $('#tsel').addEventListener('change',ev=>{trendId=ev.target.value;viewLog()});
+  $('#gsel').addEventListener('change',ev=>{gMetric=ev.target.value;ls.set('tr-gm',gMetric);drawChart()});
+  for(const b of document.querySelectorAll('[data-rg]'))b.addEventListener('click',()=>{gRange=+b.dataset.rg;ls.set('tr-gr',gRange);for(const q of document.querySelectorAll('[data-rg]'))q.setAttribute('aria-pressed',String(q===b));drawChart()});
+  const gsvg=$('#gch');if(gsvg){chartRO&&chartRO.disconnect();chartRO=new ResizeObserver(()=>drawChart());chartRO.observe(gsvg);gsvg.addEventListener('pointermove',chartTip);gsvg.addEventListener('pointerdown',chartTip)}
+  drawChart();
   paintSync();
   $('#rs').addEventListener('change',async ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const ids=new Set(S.sessions.map(s=>s.id));let n=0;for(const s of d.sessions||[]){if(s&&s.id&&!ids.has(String(s.id))){S.sessions.push(s);n++}}S.sessions.sort((a,b)=>b.ts-a.ts);for(const[k,v]of Object.entries(d.levels||{}))if(byId[k])S.levels[k]=Math.max(S.levels[k]||0,+v||0);const bd=new Set(S.body.map(b=>b.date));for(const b of d.body||[])if(b&&b.date&&!bd.has(b.date))S.body.push(b);cache();setHeader();viewLog();$('#msg').textContent=`${n}件の記録を復元しました`}catch(e){$('#msg').textContent='このファイルは読み込めませんでした'}});
   $('#bform').addEventListener('submit',async ev=>{ev.preventDefault();const w=parseFloat($('#bw').value),c=parseFloat($('#bc').value);if(!(w>0)&&!(c>0)){$('#msg').textContent='体重か腹囲を入力してください';return}const b={date:ymd(),ts:Date.now()};if(w>0)b.w=w;if(c>0)b.c=c;await saveBodyRow(b);viewLog()});
