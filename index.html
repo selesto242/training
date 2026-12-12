@@ -193,7 +193,8 @@ const ALL=[...DAYS.A.ex,...DAYS.B.ex];
 const byId=Object.fromEntries(ALL.map(e=>[e.id,e]));
 const STEPS=(()=>{const a=[];for(let r=1;r<=CI.rounds;r++)CI.ex.forEach((n,i)=>{a.push({t:'work',n,r,i,d:CI.work});const last=i===CI.ex.length-1;if(!(last&&r===CI.rounds))a.push({t:last?'round':'rest',n:last?CI.ex[0]:CI.ex[i+1],r,i:last?0:i+1,d:last?CI.roundRest:CI.rest})});return a})();
 
-let S={sessions:ls.get('tr-sessions',[]),levels:ls.get('tr-levels',{}),body:ls.get('tr-body',[]),mode:'loading'};
+let S={sessions:ls.get('tr-sessions',[]),levels:ls.get('tr-levels',{}),body:ls.get('tr-body',[]),deleted:ls.get('tr-deleted',[]),mode:'loading'};
+{const seen=new Set();S.sessions=S.sessions.filter(s=>s&&s.id&&!seen.has(String(s.id))&&seen.add(String(s.id)))}
 let drafts=ls.get('tr-drafts',{});
 let db=null,uid=null,tts=null,cur=null,trendId='bss';
 
@@ -216,31 +217,46 @@ const dayLabel=k=>k==='C'?'C サーキット':(DAYS[k]?k+' '+DAYS[k].name:'');
 
 /* ---------- storage ---------- */
 const P=()=>`data/users/${uid}`;
-function cache(){ls.set('tr-sessions',S.sessions.slice(0,300));ls.set('tr-levels',S.levels);ls.set('tr-body',S.body);queueSync()}
+function saveLocal(){ls.set('tr-sessions',S.sessions.slice(0,300));ls.set('tr-levels',S.levels);ls.set('tr-body',S.body);ls.set('tr-deleted',S.deleted.slice(-500))}
+function cache(){saveLocal();queueSync()}
 
 /* ---------- GitHub の非公開リポジトリへ自動送信（トークンはこの端末の中だけ） ---------- */
 const GH={get repo(){return ls.get('tr-gh-repo','selesto242/training-log')},get tok(){return ls.get('tr-gh-tok','')}};
 function ghErr(st){return st===401?'トークンが無効か、期限切れです':st===403?'トークンに書き込みの権限がありません（Contents を Read and write に）':st===404?'リポジトリが見つかりません。名前と、トークンの対象リポジトリを確認してください':st===409?'同時に書き込みが起きました。次の記録で再送します':'送信に失敗しました（'+st+'）'}
-async function ghPut(path,text,msg){
-  const url=`https://api.github.com/repos/${GH.repo}/contents/${path}`,h={Authorization:'Bearer '+GH.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
-  let sha;const g=await fetch(url+'?t='+Date.now(),{headers:h,cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g.status;
+const ghH=()=>({Authorization:'Bearer '+GH.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+const ghURL=path=>`https://api.github.com/repos/${GH.repo}/contents/${path}`;
+async function ghGet(path){const g=await fetch(ghURL(path)+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});if(g.status===404)return null;if(!g.ok)throw g.status;const j=await g.json();const bin=atob(String(j.content||'').replace(/\s/g,''));const by=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i);return{sha:j.sha,text:new TextDecoder().decode(by)}}
+async function ghPut(path,text,msg,sha){
+  if(sha===undefined){const g=await fetch(ghURL(path)+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g.status;else sha=null}
   const by=new TextEncoder().encode(text);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode.apply(null,by.subarray(i,i+8192));
-  const r=await fetch(url,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(sha?{message:msg,content:btoa(s),sha}:{message:msg,content:btoa(s)})});if(!r.ok)throw r.status}
+  const r=await fetch(ghURL(path),{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(sha?{message:msg,content:btoa(s),sha}:{message:msg,content:btoa(s)})});if(!r.ok)throw r.status}
+/* 他の端末の記録と合体：記録はidで重複を除き、削除した記録は削除のまま。レベルは高いほう、体重は新しく入れたほう */
+function mergeRemote(r){
+  const before=JSON.stringify([S.sessions.length,S.levels,S.body.length,ls.get('tr-kg',3),ls.get('tr-b0',null)]);
+  const del=new Set([...S.deleted,...(r.deleted||[])].map(String));
+  const m=new Map();for(const s of[...S.sessions,...(r.sessions||[])]){if(!s||!s.id||del.has(String(s.id))||m.has(String(s.id)))continue;m.set(String(s.id),s)}
+  S.sessions=[...m.values()].sort((a,b)=>b.ts-a.ts);S.deleted=[...del].slice(-500);
+  for(const[k,v]of Object.entries(r.levels||{}))S.levels[k]=Math.max(S.levels[k]||0,+v||0);
+  const bm=new Map();for(const b of[...S.body,...(r.body||[])]){if(!b||!b.date)continue;const o=bm.get(b.date);if(!o||(b.ts||0)>(o.ts||0))bm.set(b.date,b)}S.body=[...bm.values()];
+  const st=r.settings||{};if(st.b0&&(!ls.get('tr-b0',null)||st.b0<ls.get('tr-b0',null)))ls.set('tr-b0',st.b0);if(st.kg&&(st.kgTs||0)>ls.get('tr-kgTs',0)){ls.set('tr-kg',st.kg);ls.set('tr-kgTs',st.kgTs)}
+  saveLocal();return before!==JSON.stringify([S.sessions.length,S.levels,S.body.length,ls.get('tr-kg',3),ls.get('tr-b0',null)])}
 let syncT=null,syncing=false;
 function queueSync(){if(!GH.tok)return;ls.set('tr-gh-pend',true);clearTimeout(syncT);syncT=setTimeout(sync,1500)}
-async function sync(){
-  if(!GH.tok||syncing)return false;syncing=true;
-  try{await ghPut('data.json',JSON.stringify({updated:new Date().toISOString(),sessions:S.sessions,levels:S.levels,body:S.body},null,1),`記録を更新 ${ymd()}`);
+async function sync(retry){
+  if(!GH.tok||syncing)return false;syncing=true;let changed=false;
+  try{const g=await ghGet('data.json');if(g){try{changed=mergeRemote(JSON.parse(g.text))}catch(e){}}
+    const data={updated:new Date().toISOString(),sessions:S.sessions,levels:S.levels,body:S.body,deleted:S.deleted.slice(-500),settings:{b0:ls.get('tr-b0',null),kg:KG(),kgTs:ls.get('tr-kgTs',0)}};
+    await ghPut('data.json',JSON.stringify(data,null,1),`記録を更新 ${ymd()}`,g?g.sha:null);
     await ghPut('summary.md',summary(),`要約を更新 ${ymd()}`);ls.set('tr-gh-pend',false);ls.set('tr-gh-last',Date.now());ls.set('tr-gh-err','');return true}
-  catch(e){ls.set('tr-gh-err',typeof e==='number'?ghErr(e):'通信できませんでした。電波のある場所で開くと再送します');return false}
-  finally{syncing=false;setHeader();if(cur==='log'&&$('#ghst'))paintSync()}}
+  catch(e){if(e===409&&!retry){syncing=false;return sync(true)}ls.set('tr-gh-err',typeof e==='number'?ghErr(e):'通信できませんでした。電波のある場所で開くと再送します');return false}
+  finally{syncing=false;setHeader();const a=document.activeElement;if(changed&&!(a&&a.tagName==='INPUT')&&guide.hidden&&!(cur==='C'&&cs.run))render(cur);else if(cur==='log'&&$('#ghst'))paintSync()}}
 function paintSync(){
   const el=$('#ghst');if(!el)return;const err=ls.get('tr-gh-err',''),last=ls.get('tr-gh-last',0);
   el.className=err?'warn':'cinfo';
   el.textContent=!GH.tok?'未設定です':err?err:last?`接続中 ・ 最後の送信 ${new Date(last).getMonth()+1}/${new Date(last).getDate()} ${pad(new Date(last).getHours())}:${pad(new Date(last).getMinutes())}${ls.get('tr-gh-pend',false)?'（未送信の変更あり）':''}`:'接続中 ・ まだ送信していません'}
 async function put(path,obj){if(!db)return false;try{await db.doc(path).set(obj);return true}catch(e){return false}}
 async function saveSession(s){if(db){const ok=await put(`${P()}/${s.id}`,s);if(!ok)s.pending=1}else s.pending=1;S.sessions.unshift(s);cache()}
-async function delSession(id){S.sessions=S.sessions.filter(s=>s.id!==id);cache();if(db){try{await db.doc(`${P()}/${id}`).delete()}catch(e){}}}
+async function delSession(id){S.sessions=S.sessions.filter(s=>s.id!==id);S.deleted.push(String(id));cache();if(db){try{await db.doc(`${P()}/${id}`).delete()}catch(e){}}}
 async function saveLevels(){cache();await put(`${P()}/lists/meta/levels`,S.levels)}
 async function saveBodyRow(b){S.body=S.body.filter(x=>x.date!==b.date);S.body.push(b);cache();await put(`${P()}/lists/body/${b.date}`,b)}
 async function connect(){
@@ -322,7 +338,7 @@ async function finish(k){
   for(const e of DAYS[k].ex){const x=dr.ex[e.id];const idx=x.done.map((d,i)=>d?i:-1).filter(i=>i>=0),reps=idx.map(i=>+x.reps[i]||0),sk=(x.skip||[]).filter((s,i)=>s&&!x.done[i]).length;skip+=sk;
     if(reps.length){ex[e.id]={reps,rir:x.rir,lv:lvl(e),rest:idx.map(i=>x.rest&&x.rest[i]!=null?x.rest[i]:null),dur:idx.map(i=>x.dur&&x.dur[i]!=null?x.dur[i]:null)};if(sk)ex[e.id].skip=sk;tot+=reps.reduce((a,b)=>a+b,0)}}
   if(!tot){$('#msg').textContent='完了にしたセットがまだありません';return}
-  const dd=dr.date||ymd();const s={id:String(Date.now()),date:dd,day:k,ts:Date.now(),ex,tot,kg:KG(),wk:blockWeek(dd)+1};if(skip)s.skip=skip;if(dr.ready)s.ready=dr.ready;if(phase(dd)==='rest'||dr.ready==='bad')s.light=1;if(!ls.get('tr-b0',null))ls.set('tr-b0',weekKey(dd));if(dr.t0&&dr.lastEnd)s.min=Math.max(1,Math.round((dr.lastEnd-dr.t0)/60000));
+  const dd=dr.t0?ymd(new Date(dr.t0)):(dr.date||ymd());const s={id:String(Date.now()),date:dd,day:k,ts:Date.now(),ex,tot,kg:KG(),wk:blockWeek(dd)+1};if(skip)s.skip=skip;if(dr.ready)s.ready=dr.ready;if(phase(dd)==='rest'||dr.ready==='bad')s.light=1;if(!ls.get('tr-b0',null))ls.set('tr-b0',weekKey(dd));if(dr.t0&&dr.lastEnd)s.min=Math.max(1,Math.round((dr.lastEnd-dr.t0)/60000));
   await saveSession(s);
   delete drafts[k];saveDraft();hideRest();render('log');window.scrollTo(0,0)}
 
@@ -562,7 +578,7 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 <div class="sec"><h2>これまでのトレーニング</h2><ul class="hist">${list}</ul></div>
 <div class="sec"><h2>Claude に渡す</h2><p class="cinfo">記録を読みやすい文章にまとめてコピーします。チャットに貼り付けると、伸び・停滞・疲れの分析やメニューの組み直しに使えます</p><button class="lvup" id="ai" style="width:100%">記録をまとめてコピー</button><p class="msg" id="aimsg"></p><textarea id="aitx" readonly hidden style="width:100%;height:180px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px"></textarea></div>
 <div class="sec"><h2>ダンベルの重さ</h2><p class="cinfo">重いダンベルを買い足したら、ここを変えるだけで表示と記録が切り替わります。記録には毎回その日の重さが残ります</p><div class="bkrow"><label class="ghl">1個の重さ（kg）<input id="kgin" type="number" inputmode="decimal" step="0.5" min="0.5" value="${KG()}"></label><button class="lvup" id="kgsave" style="align-self:end">保存</button></div></div>
-<div class="sec"><h2>自動送信（非公開リポジトリ）</h2><p class="cinfo">記録・削除・体重の保存のたびに、あなた専用の非公開リポジトリへ自動で送ります。トークンはこのスマホの中だけに保存されます</p>
+<div class="sec"><h2>自動送信（非公開リポジトリ）</h2><p class="cinfo">記録・削除・体重の保存のたびに、あなた専用の非公開リポジトリへ自動で送ります。アプリを開いたときには、ほかの端末の記録も取り込んで合体します。同じリポジトリとトークンを入れた端末どうしで記録が引き継がれます。トークンは端末ごとに、その端末の中だけに保存されます</p>
 <div class="bkrow" style="margin-bottom:8px"><label class="ghl">リポジトリ<input id="ghr" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(GH.repo)}"></label><label class="ghl">トークン<input id="ght" type="password" autocomplete="off" placeholder="${GH.tok?'設定済み（変えるときだけ入力）':'github_pat_…'}"></label></div>
 <div class="bkrow"><button class="lvup" id="ghs">保存して送信テスト</button><button class="ghost" id="ghx">接続を解除</button></div><p id="ghst" class="cinfo" style="margin-top:8px"></p></div>
 <div class="sec"><h2>バックアップ</h2><p class="${bkWarn?'warn':'cinfo'}">記録はこのスマホの中だけにあります。${lb?`最後の保存は${bkDays}日前です。`:'まだ一度も保存していません。'}月に1回は保存しておくと安心です</p>
@@ -788,7 +804,7 @@ view.addEventListener('click',async ev=>{
     else if(t.dataset.rir!=null){x.rir=x.rir===t.dataset.rir?null:t.dataset.rir;c.querySelectorAll('[data-rir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rir===x.rir)));saveDraft()}
     else if(t.classList.contains('lvup')){S.levels[LK(e)]=lvl(e)+1;x.reps=x.reps.map(()=>e.lo);saveDraft();await saveLevels();viewDay(k)}
   }else if(cur==='C'){if(t.id==='cgo')toggleC();else if(t.id==='crs')resetC();else if(t.id==='cdone')finishC()}
-  else if(cur==='log'&&t.id==='kgsave'){const v=parseFloat($('#kgin').value);if(v>0){ls.set('tr-kg',v);viewLog()}}
+  else if(cur==='log'&&t.id==='kgsave'){const v=parseFloat($('#kgin').value);if(v>0){ls.set('tr-kg',v);ls.set('tr-kgTs',Date.now());queueSync();viewLog()}}
   else if(cur==='log'&&t.id==='ghs'){const r=$('#ghr').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),k=$('#ght').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(r)){$('#ghst').className='warn';$('#ghst').textContent='リポジトリは「ユーザー名/リポジトリ名」の形で入れてください';return}ls.set('tr-gh-repo',r);if(k)ls.set('tr-gh-tok',k);$('#ght').value='';if(!GH.tok){paintSync();return}$('#ghst').className='cinfo';$('#ghst').textContent='送信中…';await sync();$('#ght').placeholder='設定済み（変えるときだけ入力）'}
   else if(cur==='log'&&t.id==='ghx'){try{localStorage.removeItem('tr-gh-tok')}catch(e){}ls.set('tr-gh-err','');viewLog()}
   else if(cur==='log'&&t.id==='ai'){const txt=summary();const ta=$('#aitx');ta.value=txt;try{await navigator.clipboard.writeText(txt);$('#aimsg').textContent='コピーしました。Claude のチャットに貼り付けてください';ta.hidden=true}catch(e){ta.hidden=false;ta.focus();ta.select();$('#aimsg').textContent='自動でコピーできませんでした。下の文章を長押しして全選択→コピーしてください'}}
@@ -802,7 +818,8 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{ren
 
 function render(v){cur=v;setHeader();document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));if(v==='A'||v==='B')viewDay(v);else if(v==='C'){hideRest();viewC()}else viewLog()}
 
-if(ls.get('tr-gh-pend',false))setTimeout(sync,2000);
+if(GH.tok)setTimeout(sync,1200);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&GH.tok)sync()});
 const l0=S.sessions[0];
 render(l0&&l0.date===ymd()?'log':nextDay());
 connect();
