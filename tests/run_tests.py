@@ -35,7 +35,9 @@ async def page(b, url, clear=True, store=None):
         await pg.route('https://api.github.com/**', lambda r, q: fake_github(r, q, store))
     await pg.goto(url)
     if clear:
-        await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(250)
+        # ブロックの開始週を今週に固定する（実行日によって休み週やテスト週に当たらないように）
+        await pg.evaluate("()=>{localStorage.clear();const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));const p=n=>String(n).padStart(2,'0');localStorage.setItem('tr-b0',JSON.stringify(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`))}")
+        await pg.reload(); await pg.wait_for_timeout(250)
     return pg
 
 async def fake_github(route, req, store):
@@ -76,10 +78,10 @@ async def t_skip_pause(b):
     await pg.click('#gpace'); await pg.wait_for_timeout(300); await pg.click('#gfig')
     check('絵のタップで止まり、選択肢が出る', await pg.is_visible('#gstop'))
     await pg.click('#gsskip')
-    d = await draft(pg, 'B', 'dpu')
+    d = await draft(pg, 'B', 'pu')
     check('飛ばしたセットは「済」にならない', d['done'][1:3] == [False, False] and d['skip'][1:3] == [True, True], f"{d['done']} {d.get('skip')}")
     await pg.click('#gx')
-    ticks = await pg.eval_on_selector_all('.ex[data-id=dpu] .tick', 'e=>e.map(x=>x.textContent)')
+    ticks = await pg.eval_on_selector_all('.ex[data-id=pu] .tick', 'e=>e.map(x=>x.textContent)')
     check('カード一覧で「飛ばした」と表示', ticks[1] == '飛ばした', str(ticks))
 
 async def t_rir_and_goal(b):
@@ -104,13 +106,13 @@ async def t_rir_and_goal(b):
 
 async def t_double_tap_and_edit(b):
     pg = await page(b, URL)
-    await pg.click('.tab[data-v=B]'); await pg.click('.ex[data-id=dpu] .tick'); await pg.click('#rskip')
+    await pg.click('.tab[data-v=B]'); await pg.click('.ex[data-id=pu] .tick'); await pg.click('#rskip')
     await pg.evaluate("()=>{const b=document.getElementById('done');b.click();b.click();b.click()}"); await pg.wait_for_timeout(400)
     check('完了の連打でも記録は1件', len(await sessions(pg)) == 1)
     await pg.click('#rlog'); await pg.click('.det'); await pg.fill('#eddate', '2026-01-02')
-    inp = await pg.query_selector('.edit [data-ex=dpu]'); await inp.fill('9'); await pg.click('#edsave')
+    inp = await pg.query_selector('.edit [data-ex=pu]'); await inp.fill('9'); await pg.click('#edsave')
     s = (await sessions(pg))[0]
-    check('履歴の修正（日付・回数）', s['date'] == '2026-01-02' and s['ex']['dpu']['reps'] == [9] and 'u' in s, json.dumps(s)[:120])
+    check('履歴の修正（日付・回数）', s['date'] == '2026-01-02' and s['ex']['pu']['reps'] == [9] and 'u' in s, json.dumps(s)[:120])
 
 async def t_midnight(b):
     pg = await page(b, URL)
@@ -129,7 +131,7 @@ async def t_two_devices(b):
     await A.click('.tab[data-v=A]'); await A.click('.ex[data-id=bss] .tick'); await A.click('#rskip'); await A.click('#done'); await A.wait_for_timeout(2500)
     await B.reload(); await B.wait_for_timeout(2000)
     check('別の端末に記録が引き継がれる', len(await sessions(B)) == 1)
-    await B.click('.tab[data-v=B]'); await B.click('.ex[data-id=dpu] .tick'); await B.click('#rskip'); await B.click('#done')
+    await B.click('.tab[data-v=B]'); await B.click('.ex[data-id=pu] .tick'); await B.click('#rskip'); await B.click('#done')
     await A.click('.tab[data-v=A]'); await A.click('.ex[data-id=rdl] .tick'); await A.click('#rskip'); await A.click('#done')
     await A.wait_for_timeout(3500); await A.reload(); await A.wait_for_timeout(2200); await B.reload(); await B.wait_for_timeout(2200)
     check('2台で同時に記録しても消えない', len(await sessions(A)) == 3 and len(await sessions(B)) == 3, f'{len(await sessions(A))} {len(await sessions(B))}')
@@ -159,6 +161,17 @@ async def t_circuit_and_chart(b):
     check('グラフ：全項目でエラーなし', not pg.errs, ';'.join(pg.errs))
 
 
+async def t_new_b_menu(b):
+    pg = await page(b, URL)
+    await pg.click('.tab[data-v=B]')
+    ids = await pg.eval_on_selector_all('.ex', 'e=>e.map(x=>x.dataset.id)')
+    check('B の種目が入れ替わっている', ids[:4] == ['pu', 'row', 'rsa', 'sp'] and not set(ids) & {'dpu', 'inv', 'pike'}, str(ids))
+    await pg.click('#gstart'); await pg.wait_for_timeout(200)
+    for _ in range(8):
+        if await pg.is_visible('#gwnext'): await pg.click('#gwnext')
+    check('新しい種目のお手本が描ける', await pg.evaluate("document.querySelector('#gfig line')!==null"))
+    check('新しい B：エラーなし', not pg.errs, ';'.join(pg.errs))
+
 async def t_home_result_demo(b):
     pg = await page(b, URL)
     check('最初の画面はホーム', await pg.is_visible('.hnext'))
@@ -175,7 +188,7 @@ async def t_home_result_demo(b):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        for t in (t_guide_handsfree, t_skip_pause, t_rir_and_goal, t_double_tap_and_edit, t_midnight, t_two_devices, t_circuit_and_chart, t_home_result_demo):
+        for t in (t_guide_handsfree, t_skip_pause, t_rir_and_goal, t_double_tap_and_edit, t_midnight, t_two_devices, t_circuit_and_chart, t_home_result_demo, t_new_b_menu):
             try:
                 await t(b)
             except Exception as e:

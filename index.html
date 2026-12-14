@@ -200,25 +200,27 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 
 const DAYS={
 A:{name:'下半身',ex:[
-{id:'bss',n:'ブルガリアンスクワット',sets:4,lo:8,hi:12,side:1,w:'両手に{kg}kg',cue:'後ろ足を椅子に乗せ、前脚のかかとで押し上げる',lv:['3秒かけて下ろす','1.5レップ','下で2秒止める＋3秒下ろし','前足を本などの段差に乗せて3秒下ろし','段差＋下で2秒止める＋3秒下ろし']},
+{id:'bss',n:'ブルガリアンスクワット',sets:4,lo:8,hi:12,side:1,w:'両手に{kg}kg',cue:'後ろ足をキャスターのない椅子に乗せ、前脚のかかとで押し上げる。体重はほぼ前脚にかかるので椅子への負担は小さい',lv:['3秒かけて下ろす','1.5レップ','下で2秒止める＋3秒下ろし','前足を本などの段差に乗せて3秒下ろし','段差＋下で2秒止める＋3秒下ろし']},
 {id:'rdl',n:'片脚ルーマニアンデッドリフト',sets:3,lo:10,hi:10,side:1,w:'両手に{kg}kg',cue:'背中をまっすぐ保ち、お尻を後ろへ引く',lv:['通常','3秒かけて下ろす','下で2秒止める','ダンベル2個を同じ手に持つ（{2kg}kg）','2個持ち＋3秒かけて下ろす']},
 {id:'gob',n:'ゴブレットスクワット',sets:3,lo:12,hi:15,w:'2個を胸の前',cue:'下→半分戻る→下→全部戻るで1回',lv:['1.5レップ','3秒下ろし＋1.5レップ','下で小刻みに3回弾む','下で2秒止める','下で2秒止める＋3秒下ろし']},
 {id:'jsq',n:'ジャンプスクワット',sets:2,lo:10,hi:10,rest:60,cue:'膝を柔らかく使って静かに着地',lv:['通常','着地から即ジャンプ','両手に{kg}kg','両手に{kg}kg＋着地から即ジャンプ','空中で膝を胸に引きつける']},
 {id:'calf',n:'片脚カーフレイズ',sets:3,lo:15,hi:15,side:1,w:'片手に{kg}kg',cue:'上で止めてから下ろす',lv:['上で1秒止める','上で2秒止める','段差でかかとを下まで落とす','段差＋上で2秒止める','段差＋2個を片手に（{2kg}kg）']},
 {id:'latA',lvOf:'lat',n:'サイドレイズ（A日）',sets:3,lo:15,hi:25,star:1,rest:60,w:'両手に{kg}kg',cue:'B日と同じ種目。肩は回復が早いので週2回に分けて量を確保',lv:['通常','上で1秒止める','1.5レップ','上で2秒止める＋3秒下ろし','1.5レップ＋3秒下ろし']}]},
 B:{name:'上半身',ex:[
-{id:'dpu',n:'デクラインプッシュアップ',sets:5,lo:6,hi:15,amrap:1,cue:'体を一直線に、胸が床すれすれまで',lv:['足を椅子に','足をさらに高い台に','3秒かけて下ろす','高い台＋3秒下ろし＋下で1秒止める','片腕に体重を寄せる（アーチャー）']},
+{id:'pu',n:'腕立て伏せ',sets:5,lo:6,hi:15,amrap:1,cue:'床で行う。頭からかかとまで一直線、胸が床すれすれまで',lv:['膝をついて','つま先で（通常）','3秒かけて下ろす','3秒下ろし＋下で1秒止める','片腕に体重を寄せる（アーチャー）']},
 {id:'row',n:'ワンハンドロウ',sets:4,lo:15,hi:20,side:1,w:'片手に{kg}kg',cue:'肘を腰のほうへ引く',lv:['引いた位置で2秒止める','3秒かけて下ろす','1.5レップ','2個を同じ手に持つ（{2kg}kg）＋引いた位置で2秒止める','2個持ち＋1.5レップ']},
-{id:'inv',n:'斜め懸垂（机の下）',sets:4,lo:5,hi:12,amrap:1,cue:'机の端を握り、胸を机に近づける',lv:['膝を曲げて','脚を伸ばして','上で2秒止める','足を椅子に乗せて','足を椅子＋上で2秒止める']},
-{id:'pike',n:'パイクプッシュアップ',sets:3,lo:8,hi:12,cue:'お尻を高く上げ、頭を手の前へ下ろす',lv:['床で','足を椅子に','3秒かけて下ろす','足を椅子＋3秒かけて下ろす','足を椅子＋下で2秒止める']},
+{id:'rsa',n:'リバーススノーエンジェル',sets:4,lo:10,hi:15,rest:60,cue:'うつ伏せで胸を少し浮かせ、腕を床から浮かせたまま腰から頭の上まで大きく回す',lv:['腕だけ（重りなし）','上で2秒止める','両手に{kg}kg','両手に{kg}kg＋上で2秒止める','両手に{kg}kg＋3秒かけて戻す']},
+{id:'sp',n:'ダンベルショルダープレス',sets:3,lo:12,hi:20,w:'両手に{kg}kg',cue:'背もたれのある椅子に座り、肩の横から真上へ押し上げる',lv:['通常','3秒かけて下ろす','下で1秒止める＋3秒下ろし','1.5レップ','2個を片手で持つ（{2kg}kg・片腕ずつ）']},
 {id:'lat',n:'サイドレイズ',sets:4,lo:15,hi:25,star:1,rest:60,w:'両手に{kg}kg',cue:'肘を少し曲げ、肩の高さまで上げる',lv:['通常','上で1秒止める','1.5レップ','上で2秒止める＋3秒下ろし','1.5レップ＋3秒下ろし']},
 {id:'rear',n:'リアレイズ',sets:3,lo:15,hi:25,rest:60,w:'両手に{kg}kg',cue:'上体を前に倒し、腕を横へ開く',lv:['通常','上で1秒止める','1.5レップ','上で2秒止める＋3秒下ろし','1.5レップ＋3秒下ろし']},
 {id:'curl',n:'アームカール',sets:3,lo:12,hi:15,ss:1,w:'両手に{kg}kg',cue:'終わったら休まずディップスへ',lv:['通常','3秒かけて下ろす','上で2秒止める','2個を片手で持つ（{2kg}kg・片腕ずつ）','2個持ち＋3秒かけて下ろす']},
-{id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす','足を別の椅子に乗せて','足を椅子＋3秒かけて下ろす']}]}};
+{id:'dips',n:'椅子ディップス',sets:3,lo:12,hi:15,cue:'キャスターのない椅子を壁に付けて使う。肩をすくめず、肘を真後ろへ曲げる',lv:['膝を曲げて','脚を伸ばして','3秒かけて下ろす','脚を伸ばして片脚を浮かせる','片脚を浮かせる＋3秒かけて下ろす']}]}};
 /* ダンベルの重さ（買い足したらここを変えるだけ）とレベルの共有 */
-const VER='2026-12-13f';
+const VER='2026-12-14';
 const KG=()=>+ls.get('tr-kg',3)||3;
 const wt=s=>String(s||'').replace(/\{2kg\}/g,String(KG()*2)).replace(/\{kg\}/g,String(KG()));
+/* 以前の種目名（過去の記録の表示用） */
+const OLDN={dpu:'デクラインプッシュアップ',inv:'斜め懸垂（机の下）',pike:'パイクプッシュアップ'};
 const LK=e=>e.lvOf||e.id,lvl=e=>S.levels[LK(e)]||0,lvName=(e,l)=>wt(e.lv[l==null?lvl(e):l]);
 /* サーキットのレベル：全力の時間を延ばし、休みを削り、最後に周回を増やす */
 const CL=[{w:40,r:20,rr:60,n:5},{w:45,r:15,rr:60,n:5},{w:50,r:10,rr:60,n:5},{w:45,r:15,rr:45,n:6},{w:50,r:10,rr:45,n:6}];
@@ -562,7 +564,7 @@ function sparkSVG(pts){if(pts.length<2)return'<svg class="spark" viewBox="0 0 10
   return `<svg class="spark" viewBox="0 0 100 30" aria-hidden="true"><polyline points="${xy.map(q=>q.map(n=>n.toFixed(1)).join(',')).join(' ')}"/>${xy.map((q,i)=>i&&pts[i].lv!==pts[i-1].lv?`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5"/>`:'').join('')}<circle class="end" cx="${xy[xy.length-1][0].toFixed(1)}" cy="${xy[xy.length-1][1].toFixed(1)}" r="3"/></svg>`}
 /* 部位ごとの週セット数：主に使う部位は1セット、補助的に使う部位は0.5セットとして数える */
 const MUS={bss:{'前もも':1,'お尻・裏もも':.5},rdl:{'お尻・裏もも':1},gob:{'前もも':1},jsq:{'前もも':.5,'お尻・裏もも':.5},calf:{'ふくらはぎ':1},
-dpu:{'胸':1,'腕（三頭）':.5},row:{'背中':1,'腕（二頭）':.5,'肩（後ろ）':.5},inv:{'背中':1,'腕（二頭）':.5},pike:{'肩（前）':1,'腕（三頭）':.5},lat:{'肩（横）':1},rear:{'肩（後ろ）':1},latA:{'肩（横）':1},curl:{'腕（二頭）':1},dips:{'腕（三頭）':1,'胸':.5}};
+dpu:{'胸':1,'腕（三頭）':.5},pu:{'胸':1,'腕（三頭）':.5},rsa:{'背中':1,'肩（後ろ）':.5},sp:{'肩（前）':1,'腕（三頭）':.5},row:{'背中':1,'腕（二頭）':.5,'肩（後ろ）':.5},inv:{'背中':1,'腕（二頭）':.5},pike:{'肩（前）':1,'腕（三頭）':.5},lat:{'肩（横）':1},rear:{'肩（後ろ）':1},latA:{'肩（横）':1},curl:{'腕（二頭）':1},dips:{'腕（三頭）':1,'胸':.5}};
 const MORDER=['胸','背中','肩（横）','肩（後ろ）','肩（前）','腕（二頭）','腕（三頭）','前もも','お尻・裏もも','ふくらはぎ'];
 function musSets(from,to){const t={};for(const m of MORDER)t[m]=0;for(const s of S.sessions){if(s.date<from||s.date>to||!s.ex)continue;for(const[id,x]of Object.entries(s.ex)){const m=MUS[id];if(!m||!x.reps)continue;for(const[k,w]of Object.entries(m))t[k]+=x.reps.length*w}}return t}
 function musHTML(){
@@ -618,7 +620,7 @@ ${rows.map(r=>`<div class="sec"><h2>${r.k} ${DAYS[r.k].name}</h2><div class="evh
 <li>オレンジの棒は、今のレベルで全セットを上限まで上げるまでの進み具合。推移の線の大きい点はレベルが変わった回です</li></ul></details>`}
 let openId=null,showAll=false;
 function editHTML(s){
-  const name=id=>(byId[id]&&byId[id].n)||id;
+  const name=id=>(byId[id]&&byId[id].n)||OLDN[id]||id;
   const body=s.day==='C'?`<div class="edr"><b>周回数</b><div class="edi"><input data-f="rounds" type="number" inputmode="numeric" min="0" max="5" value="${esc(s.rounds||0)}"></div></div><div class="edr"><b>バーピー（1周目・5周目）</b><div class="edi"><input data-f="bp0" type="number" inputmode="numeric" min="0" value="${s.bp&&s.bp[0]!=null?esc(s.bp[0]):''}"><input data-f="bp1" type="number" inputmode="numeric" min="0" value="${s.bp&&s.bp[1]!=null?esc(s.bp[1]):''}"></div></div>`
     :Object.entries(s.ex||{}).map(([id,x])=>`<div class="edr"><b>${esc(name(id))}</b><div class="edi">${(x.reps||[]).map((r,i)=>`<input data-ex="${esc(id)}" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(r)}" aria-label="${esc(name(id))} ${i+1}セット目">`).join('')}</div></div>`).join('');
   return `<li class="edit"><label class="edd">日付<input id="eddate" type="date" value="${esc(s.date)}"></label>${body}<p class="cinfo" style="margin:0 0 8px">0回にしたセットは記録から外します</p><div class="bkrow"><button class="lvup" id="edsave" data-id="${esc(s.id)}">保存</button><button class="ghost" id="edcancel">閉じる</button></div></li>`}
@@ -773,7 +775,7 @@ ${brow?`<table><thead><tr><th>日付</th><th>体重</th><th>腹囲</th></tr></th
 }
 
 /* ---------- guide ---------- */
-const PULL=new Set(['row','inv','lat','latA','rear','curl','calf']);
+const PULL=new Set(['row','inv','rsa','lat','latA','rear','curl','calf']);
 const G={k:null,steps:[],i:0,mode:'set',rEnd:0,rT:null,pT:null,ph:0,count:0,run:false};
 const guide=$('#guide');
 function buildSteps(k){const ex=DAYS[k].ex,a=[];for(let j=0;j<ex.length;j++){const e=ex[j],f=ex[j+1],ne=effSets(e,k);if(e.ss&&f){const nf=effSets(f,k);for(let i=0;i<Math.max(ne,nf);i++){if(i<ne)a.push({e,i,rest:0});if(i<nf)a.push({e:f,i,rest:f.rest||90})}j++}else for(let i=0;i<ne;i++)a.push({e,i,rest:e.rest||90})}return a}
@@ -805,6 +807,9 @@ lat:{a:'100,20 100,33 100,78 92,114 90,150 108,114 110,150 90,56 88,78 110,56 11
 rear:{a:'100,50 100,62 100,84 90,116 88,150 110,116 112,150 92,82 91,104 108,82 109,104',b:'100,50 100,62 100,84 90,116 88,150 110,116 112,150 76,66 56,70 124,66 144,70',db:[1,2],front:1},
 curl:{a:'100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 102,78 98,56 99,78',b:'100,20 100,33 100,78 101,114 100,150 97,114 95,150 101,56 113,40 98,56 110,40',db:[1,2]},
 dips:{a:'66,65 64,78 70,122 106,110 108,150 104,112 105,150 44,86 58,95 47,88 60,95',b:'64,37 62,50 68,96 105,96 108,150 103,98 105,150 60,73 58,95 62,73 60,95',pr:chair(12,58,95)}};
+FIG.pu={a:'147,136 134,136 88,141 64,145 40,148 64,145 40,148 118,130 140,150 115,128 137,150',b:'151,103 138,105 89,127 64,138 40,148 64,138 40,148 139,128 140,150 136,128 137,150'};
+FIG.rsa={a:'142,130 128,136 85,143 55,146 30,147 55,146 30,147 108,124 86,120 106,127 84,124',b:'142,128 128,134 85,143 55,146 30,147 55,146 30,147 148,120 170,112 146,124 168,117'};
+FIG.sp={a:'93,49 92,62 90,108 122,110 124,150 119,112 120,150 96,84 102,60 93,86 99,62',b:'93,49 92,62 90,108 122,110 124,150 119,112 120,150 96,36 96,10 93,38 93,12',db:[1,2],pr:'<rect class="pr" x="66" y="108" width="44" height="6" rx="2"/><line class="prl" x1="70" y1="114" x2="70" y2="150"/><line class="prl" x1="106" y1="114" x2="106" y2="150"/><line class="prl" x1="68" y1="108" x2="68" y2="60"/>'};
 for(const f of Object.values(FIG)){f.a=pp(f.a);f.b=pp(f.b)}
 FIG.latA=FIG.lat;
 const J={h:0,n:1,p:2,k1:3,a1:4,k2:5,a2:6,e1:7,w1:8,e2:9,w2:10};
@@ -935,7 +940,7 @@ function gDone(auto){
   if(st.rest>0)startGRest(st.rest,auto);else{beep(880,.2);toSet(true,'ss')}}
 function openGuide(k){hideRest();audio();G.k=k;G.steps=buildSteps(k);const dr=getDraft(k);const f=G.steps.findIndex(s=>!dr.ex[s.e.id].done[s.i]);G.i=f<0?G.steps.length:f;G.count=0;G.last=null;G.rirQ=[];$('#gvoice').checked=voiceOn();$('#gauto').checked=ls.get('tr-gauto',true);$('#gwuon').checked=ls.get('tr-wuon',true);$('#gloudw').hidden=!LOUD_OK;$('#gloud').checked=ls.get('tr-loud',false);guide.hidden=false;document.body.style.overflow='hidden';lockWL();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);if(G.i>=G.steps.length){G.mode='end';paintG()}else if(ls.get('tr-wuon',true)&&ls.get('tr-wu',null)!==ymd()&&!draftUsed(dr))startWarm();else toSet(false)}
 /* ウォームアップ（約3分半）：きつめのメニューの前のけが予防 */
-const WU=[{n:'腕を大きく回す（前に15回・後ろに15回）',d:40},{n:'肩甲骨を寄せて開く',d:30},{n:'股関節を回す（左右10回ずつ）',d:40},{n:'ゆっくり自重スクワット 10回',d:40,fig:'gob'},{n:'膝をついた腕立て 8回',d:30,fig:'dpu'},{n:'その場で軽く足踏み',d:30}];
+const WU=[{n:'腕を大きく回す（前に15回・後ろに15回）',d:40},{n:'肩甲骨を寄せて開く',d:30},{n:'股関節を回す（左右10回ずつ）',d:40},{n:'ゆっくり自重スクワット 10回',d:40,fig:'gob'},{n:'膝をついた腕立て 8回',d:30,fig:'pu'},{n:'その場で軽く足踏み',d:30}];
 function warmTick(){const s=Math.max(0,Math.ceil((G.wEnd-Date.now())/1000));$('#gwt').textContent=fmt(s);if(s<=3&&s>0&&s!==G.wl){G.wl=s;beep(660,.08)}if(s===0)warmNext()}
 function warmGo(i){G.wi=i;G.wl=-1;G.wEnd=Date.now()+WU[i].d*1000;resetDemo();paintG();say(WU[i].n);clearInterval(G.wT);G.wT=setInterval(warmTick,250);warmTick()}
 function warmNext(){flash();beep(880,.2);if(G.wi+1<WU.length)warmGo(G.wi+1);else warmEnd()}
